@@ -21,7 +21,20 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   final _formKey = GlobalKey<FormState>();
-  late final UserProfile _initial = AppStore.user.value ?? SampleData.defaultUser;
+
+  /// Errors appear on the first submit; after that, fields re-check live
+  /// as the user types, so a fixed field clears its error immediately.
+  AutovalidateMode _autoValidate = AutovalidateMode.disabled;
+
+  bool _validate() {
+    if (_autoValidate != AutovalidateMode.onUserInteraction) {
+      setState(() => _autoValidate = AutovalidateMode.onUserInteraction);
+    }
+    return _formKey.currentState!.validate();
+  }
+
+  late final UserProfile _initial =
+      AppStore.user.value ?? SampleData.defaultUser;
   late final _name = TextEditingController(text: _initial.name);
   late final _email = TextEditingController(text: _initial.email);
   late final _org = TextEditingController(text: _initial.organization);
@@ -37,7 +50,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _save() async {
     FocusScope.of(context).unfocus();
-    if (!_formKey.currentState!.validate()) {
+    if (!_validate()) {
       showPrototypeMessage(context, 'Please fix the highlighted fields.');
       return;
     }
@@ -45,11 +58,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await Future<void>.delayed(const Duration(milliseconds: 600));
     if (!mounted) return;
 
-    AppStore.updateProfile(UserProfile(
-      name: _name.text.trim(),
-      email: _email.text.trim(),
-      organization: _org.text.trim(),
-    ));
+    AppStore.updateProfile(
+      UserProfile(
+        name: _name.text.trim(),
+        email: _email.text.trim(),
+        organization: _org.text.trim(),
+      ),
+    );
     setState(() => _saving = false);
     showPrototypeMessage(context, 'Profile saved.');
   }
@@ -59,7 +74,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return ScreenBody(
       standalone: true,
       children: [
-        const ScreenHeader(showBack: true, eyebrow: 'Account', title: 'Profile'),
+        const ScreenHeader(
+          showBack: true,
+          eyebrow: 'Account',
+          title: 'Profile',
+        ),
 
         // Live preview of the avatar + name.
         ValueListenableBuilder<UserProfile?>(
@@ -75,13 +94,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(26),
                     gradient: const LinearGradient(
-                      colors: [Color(0x2E00E5FF), Color(0x2E9B6DFF)],
+                      colors: [Color(0x2E3B82F6), Color(0x2E6366F1)],
                     ),
                     border: Border.all(color: AppColors.border2),
                   ),
                   child: Text(
                     u.initials,
-                    style: AppText.heading1.copyWith(color: AppColors.cyan, fontSize: 28),
+                    style: AppText.heading1.copyWith(
+                      color: AppColors.cyan,
+                      fontSize: 28,
+                    ),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -98,6 +120,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         GlassCard(
           child: Form(
             key: _formKey,
+            autovalidateMode: _autoValidate,
             child: Column(
               children: [
                 GlassInput(

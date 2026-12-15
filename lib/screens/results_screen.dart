@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../data/app_store.dart';
 import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
 import '../widgets/buttons.dart';
 import '../widgets/common.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/finding_card.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/list_item_card.dart';
 import '../widgets/pill_tabs.dart';
 import '../widgets/progress.dart';
 import '../widgets/screen_body.dart';
 import '../widgets/severity_badge.dart';
+import 'finding_detail_screen.dart';
 import 'report_screen.dart';
 
 /// 06 · Assessment results — score, severity counts and tabbed findings.
@@ -25,6 +29,13 @@ class ResultsScreen extends StatefulWidget {
 class _ResultsScreenState extends State<ResultsScreen> {
   int _tab = 0;
 
+  /// Severity chosen in the grid; null = no filter.
+  Severity? _filter;
+
+  late final List<Finding> _findings = SampleData.findingsFor(
+    widget.assessment,
+  );
+
   String get _exposure {
     final s = widget.assessment.score;
     if (s >= 80) return 'Low exposure';
@@ -35,7 +46,8 @@ class _ResultsScreenState extends State<ResultsScreen> {
   @override
   Widget build(BuildContext context) {
     final a = widget.assessment;
-    final issues = SampleData.severityCounts.values.fold(0, (sum, n) => sum + n);
+    final issues = _findings.length;
+    final counts = SampleData.severityCounts(_findings);
 
     return ScreenBody(
       standalone: true,
@@ -47,7 +59,11 @@ class _ResultsScreenState extends State<ResultsScreen> {
             children: [
               const Eyebrow('Results'),
               const SizedBox(height: 4),
-              Text(a.domain, style: AppText.heading2, overflow: TextOverflow.ellipsis),
+              Text(
+                a.domain,
+                style: AppText.heading2,
+                overflow: TextOverflow.ellipsis,
+              ),
               Text(a.when, style: AppText.itemSub),
             ],
           ),
@@ -66,7 +82,12 @@ class _ResultsScreenState extends State<ResultsScreen> {
                     const SizedBox(height: 8),
                     Text(_exposure, style: AppText.heading3),
                     const SizedBox(height: 4),
-                    Text('$issues items require attention', style: AppText.body),
+                    Text(
+                      issues == 0
+                          ? 'No items require attention'
+                          : '$issues items require attention',
+                      style: AppText.body,
+                    ),
                   ],
                 ),
               ),
@@ -76,15 +97,32 @@ class _ResultsScreenState extends State<ResultsScreen> {
           ),
         ),
 
-        const SectionHeader('By severity', trailing: 'Tap to filter'),
+        SectionHeader(
+          'By severity',
+          trailing: _filter == null ? 'Tap to filter' : 'Clear filter',
+          onTrailingTap: _filter == null
+              ? null
+              : () => setState(() => _filter = null),
+        ),
         Row(
           children: [
-            for (final entry in SampleData.severityCounts.entries) ...[
-              if (entry.key != Severity.critical) const SizedBox(width: AppSpacing.sm),
-              Expanded(child: _SeverityTile(severity: entry.key, count: entry.value)),
+            for (final entry in counts.entries) ...[
+              if (entry.key != Severity.critical)
+                const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: _SeverityTile(
+                  severity: entry.key,
+                  count: entry.value,
+                  selected: _filter == entry.key,
+                  onTap: () => setState(
+                    () => _filter = _filter == entry.key ? null : entry.key,
+                  ),
+                ),
+              ),
             ],
           ],
         ),
+        if (_filter != null) ..._filteredFindings(a),
         const SizedBox(height: AppSpacing.lg),
 
         PillTabs(
@@ -112,6 +150,40 @@ class _ResultsScreenState extends State<ResultsScreen> {
     );
   }
 
+  /// Findings matching the selected severity, or an empty state.
+  List<Widget> _filteredFindings(Assessment a) {
+    final name = _filter!.name;
+    final list = _findings.where((f) => f.severity == _filter).toList();
+    return [
+      SectionHeader(
+        '${name[0].toUpperCase()}${name.substring(1)} findings',
+        trailing: countLabel(list.length, 'item'),
+      ),
+      if (list.isEmpty)
+        EmptyState(
+          icon: Icons.verified_outlined,
+          title: 'No $name findings',
+          message:
+              'This assessment has no findings at $name severity. Try another filter.',
+          actionLabel: 'Clear filter',
+          actionIcon: Icons.filter_alt_off_outlined,
+          onAction: () => setState(() => _filter = null),
+        ),
+      for (final f in list) ...[
+        FindingCard(
+          reviewKey: AppStore.reviewKey(a.id, f.id),
+          finding: f,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => FindingDetailScreen(finding: f, assessment: a),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+      ],
+    ];
+  }
+
   Widget _tabContent(Assessment a) {
     switch (_tab) {
       case 0:
@@ -129,8 +201,15 @@ class _ResultsScreenState extends State<ResultsScreen> {
 class _SeverityTile extends StatelessWidget {
   final Severity severity;
   final int count;
+  final bool selected;
+  final VoidCallback onTap;
 
-  const _SeverityTile({required this.severity, required this.count});
+  const _SeverityTile({
+    required this.severity,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -139,7 +218,8 @@ class _SeverityTile extends StatelessWidget {
     return GlassCard(
       radius: AppRadius.item,
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-      onTap: () => showPrototypeMessage(context, 'Filtering by $name — coming in Week 13.'),
+      borderColor: selected ? severityColor(severity) : null,
+      onTap: onTap,
       child: Column(
         children: [
           Text(
@@ -179,14 +259,21 @@ class _ReconTab extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: AppSpacing.sm),
-              ...keyValueRows(info, colors: const {'Certificate': AppColors.mint}),
+              ...keyValueRows(
+                info,
+                colors: const {'Certificate': AppColors.mint},
+              ),
             ],
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
         _KvCard(title: 'DNS records', data: SampleData.dnsRecords),
         const SizedBox(height: AppSpacing.sm),
-        _KvCard(title: 'Public files', data: SampleData.publicFiles, valueColor: AppColors.mint),
+        _KvCard(
+          title: 'Public files',
+          data: SampleData.publicFiles,
+          valueColor: AppColors.mint,
+        ),
       ],
     );
   }
@@ -209,7 +296,9 @@ class _KvCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           ...keyValueRows(
             data,
-            colors: valueColor == null ? const {} : {for (final k in data.keys) k: valueColor!},
+            colors: valueColor == null
+                ? const {}
+                : {for (final k in data.keys) k: valueColor!},
           ),
         ],
       ),
@@ -258,7 +347,9 @@ class _RateTab extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Expanded(child: Text('Response time', style: AppText.heading3)),
+                  Expanded(
+                    child: Text('Response time', style: AppText.heading3),
+                  ),
                   const SeverityBadge('Sample data', severity: Severity.pass),
                 ],
               ),

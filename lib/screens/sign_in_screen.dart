@@ -23,6 +23,18 @@ class SignInScreen extends StatefulWidget {
 
 class _SignInScreenState extends State<SignInScreen> {
   final _formKey = GlobalKey<FormState>();
+
+  /// Errors appear on the first submit; after that, fields re-check live
+  /// as the user types, so a fixed field clears its error immediately.
+  AutovalidateMode _autoValidate = AutovalidateMode.disabled;
+
+  bool _validate() {
+    if (_autoValidate != AutovalidateMode.onUserInteraction) {
+      setState(() => _autoValidate = AutovalidateMode.onUserInteraction);
+    }
+    return _formKey.currentState!.validate();
+  }
+
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
@@ -44,7 +56,7 @@ class _SignInScreenState extends State<SignInScreen> {
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     // 1. Validate before doing anything with the data.
-    if (!_formKey.currentState!.validate()) {
+    if (!_validate()) {
       showPrototypeMessage(context, 'Please fix the highlighted fields.');
       return;
     }
@@ -55,15 +67,24 @@ class _SignInScreenState extends State<SignInScreen> {
     if (!mounted) return;
 
     // 3. Update local state and open the app (clearing the back stack).
-    AppStore.signIn(email: _email.text, name: _createAccount ? _name.text : null);
+    AppStore.signIn(
+      email: _email.text,
+      name: _createAccount ? _name.text : null,
+    );
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const MainShell()),
       (route) => false,
     );
-    messenger.showSnackBar(SnackBar(
-      content: Text(_createAccount ? 'Account created. Welcome to ReconX!' : 'Signed in successfully.'),
-    ));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          _createAccount
+              ? 'Account created. Welcome to ReconX!'
+              : 'Signed in successfully.',
+        ),
+      ),
+    );
   }
 
   void _toggleMode() {
@@ -82,7 +103,10 @@ class _SignInScreenState extends State<SignInScreen> {
         ),
         Eyebrow(_createAccount ? 'New workspace' : 'Secure access'),
         const SizedBox(height: 6),
-        Text(_createAccount ? 'Create account.' : 'Welcome back.', style: AppText.heading1),
+        Text(
+          _createAccount ? 'Create account.' : 'Welcome back.',
+          style: AppText.heading1,
+        ),
         const SizedBox(height: 6),
         Text(
           _createAccount
@@ -95,6 +119,7 @@ class _SignInScreenState extends State<SignInScreen> {
         GlassCard(
           child: Form(
             key: _formKey,
+            autovalidateMode: _autoValidate,
             child: AutofillGroup(
               child: Column(
                 children: [
@@ -128,17 +153,24 @@ class _SignInScreenState extends State<SignInScreen> {
                     icon: Icons.key_outlined,
                     controller: _password,
                     obscureText: _hidePassword,
-                    textInputAction: _createAccount ? TextInputAction.next : TextInputAction.done,
+                    textInputAction: _createAccount
+                        ? TextInputAction.next
+                        : TextInputAction.done,
                     autofillHints: const [AutofillHints.password],
                     validator: Validators.password,
                     suffix: IconButton(
-                      tooltip: _hidePassword ? 'Show password' : 'Hide password',
+                      tooltip: _hidePassword
+                          ? 'Show password'
+                          : 'Hide password',
                       icon: Icon(
-                        _hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                        _hidePassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
                         color: AppColors.text3,
                         size: 20,
                       ),
-                      onPressed: () => setState(() => _hidePassword = !_hidePassword),
+                      onPressed: () =>
+                          setState(() => _hidePassword = !_hidePassword),
                     ),
                   ),
                   if (_createAccount) ...[
@@ -151,8 +183,12 @@ class _SignInScreenState extends State<SignInScreen> {
                       obscureText: _hidePassword,
                       textInputAction: TextInputAction.done,
                       validator: (v) {
-                        if (v == null || v.isEmpty) return 'Please confirm your password';
-                        if (v != _password.text) return 'Passwords do not match';
+                        if (v == null || v.isEmpty) {
+                          return 'Please confirm your password';
+                        }
+                        if (v != _password.text) {
+                          return 'Passwords do not match';
+                        }
                         return null;
                       },
                     ),
@@ -176,12 +212,17 @@ class _SignInScreenState extends State<SignInScreen> {
             onPressed: _loading ? null : _toggleMode,
             child: Text.rich(
               TextSpan(
-                text: _createAccount ? 'Already have an account? ' : 'New to ReconX? ',
+                text: _createAccount
+                    ? 'Already have an account? '
+                    : 'New to ReconX? ',
                 style: AppText.body,
                 children: [
                   TextSpan(
                     text: _createAccount ? 'Sign in' : 'Create an account',
-                    style: const TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w700),
+                    style: const TextStyle(
+                      color: AppColors.cyan,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
               ),
@@ -189,7 +230,10 @@ class _SignInScreenState extends State<SignInScreen> {
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
-        const Eyebrow('Local demo · Firebase Auth in Week 14', align: TextAlign.center),
+        const Eyebrow(
+          'Local demo · Firebase Auth in Week 14',
+          align: TextAlign.center,
+        ),
       ],
     );
   }
@@ -203,10 +247,19 @@ Future<void> confirmAndSignOut(BuildContext context) async {
     builder: (context) => AlertDialog(
       backgroundColor: AppColors.surface2,
       title: Text('Sign out?', style: AppText.heading3),
-      content: Text('You will need to sign in again to see your assessments.', style: AppText.body),
+      content: Text(
+        'You will need to sign in again to see your assessments.',
+        style: AppText.body,
+      ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-        TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Sign out')),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Sign out'),
+        ),
       ],
     ),
   );

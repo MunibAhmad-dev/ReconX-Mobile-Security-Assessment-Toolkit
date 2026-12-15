@@ -16,7 +16,11 @@ class LegalScreen extends StatelessWidget {
     return ScreenBody(
       standalone: true,
       children: [
-        const ScreenHeader(showBack: true, eyebrow: 'Safety controls', title: 'Legal & ethics'),
+        const ScreenHeader(
+          showBack: true,
+          eyebrow: 'Safety controls',
+          title: 'Legal & ethics',
+        ),
         Text(
           'ReconX is built for authorized security work. These rules apply to every assessment.',
           style: AppText.body,
@@ -51,7 +55,10 @@ class LegalScreen extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(),
         ),
         const SizedBox(height: AppSpacing.md),
-        const Eyebrow('Testing without permission may be unlawful', align: TextAlign.center),
+        const Eyebrow(
+          'Testing without permission may be unlawful',
+          align: TextAlign.center,
+        ),
       ],
     );
   }

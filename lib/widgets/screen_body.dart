@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import 'app_background.dart';
+import 'motion.dart';
 
 /// Scrollable page layout shared by every screen.
 ///
@@ -9,28 +10,66 @@ import 'app_background.dart';
 ///   extra bottom space is left for the floating nav bar.
 /// * Screens opened with Navigator.push use `standalone: true`, which adds
 ///   their own Scaffold and background.
-class ScreenBody extends StatelessWidget {
+///
+/// Children enter with a staggered fade-and-rise. Items that scroll into view
+/// later appear with a short reveal and no extra delay.
+class ScreenBody extends StatefulWidget {
   final List<Widget> children;
   final bool standalone;
 
-  const ScreenBody({super.key, required this.children, this.standalone = false});
+  const ScreenBody({
+    super.key,
+    required this.children,
+    this.standalone = false,
+  });
+
+  @override
+  State<ScreenBody> createState() => _ScreenBodyState();
+}
+
+class _ScreenBodyState extends State<ScreenBody> {
+  final _opened = DateTime.now();
+
+  /// Spacing widgets do not get their own step in the stagger.
+  static bool _isSpacer(Widget w) => w is SizedBox && w.child == null;
+
+  List<Widget> _animated() {
+    final initial =
+        DateTime.now().difference(_opened) < const Duration(milliseconds: 900);
+    var step = 0;
+    return [
+      for (final child in widget.children)
+        if (_isSpacer(child))
+          child
+        else
+          Reveal(
+            delay: initial
+                ? Motion.stagger * (step++).clamp(0, 9)
+                : Duration.zero,
+            child: child,
+          ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
     final list = SafeArea(
-      bottom: standalone,
+      bottom: widget.standalone,
       child: ListView(
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
         padding: EdgeInsets.fromLTRB(
           AppSpacing.screen,
           AppSpacing.md,
           AppSpacing.screen,
-          standalone ? AppSpacing.xxl : AppSpacing.navClearance,
+          widget.standalone ? AppSpacing.xxl : AppSpacing.navClearance,
         ),
-        children: children,
+        children: _animated(),
       ),
     );
 
-    if (!standalone) return list;
+    if (!widget.standalone) return list;
     return Scaffold(body: AppBackground(child: list));
   }
 }

@@ -5,7 +5,9 @@ class Validators {
   Validators._();
 
   static final _email = RegExp(r'^[\w.+-]+@[\w-]+(\.[\w-]+)+$');
-  static final _domain = RegExp(r'^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$');
+  static final _domain = RegExp(
+    r'^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$',
+  );
   static final _ipv4 = RegExp(r'^(\d{1,3}\.){3}\d{1,3}$');
 
   static String? required(String? value, String field) {
@@ -23,7 +25,9 @@ class Validators {
   static String? email(String? value) {
     final error = required(value, 'Email');
     if (error != null) return error;
-    if (!_email.hasMatch(value!.trim())) return 'Enter a valid email, e.g. name@example.com';
+    if (!_email.hasMatch(value!.trim())) {
+      return 'Enter a valid email, e.g. name@example.com';
+    }
     return null;
   }
 
@@ -45,9 +49,13 @@ class Validators {
   }
 
   static String? target(String? value) {
-    if (value == null || value.trim().isEmpty) return 'Enter a target domain or URL';
+    if (value == null || value.trim().isEmpty) {
+      return 'Enter a target domain or URL';
+    }
     final t = cleanTarget(value);
-    if (t == 'localhost' || _ipv4.hasMatch(t) || _domain.hasMatch(t)) return null;
+    if (t == 'localhost' || _ipv4.hasMatch(t) || _domain.hasMatch(t)) {
+      return null;
+    }
     return 'Enter a valid domain, e.g. example.com';
   }
 }

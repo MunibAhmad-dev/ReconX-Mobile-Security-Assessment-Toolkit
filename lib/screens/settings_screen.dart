@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/app_store.dart';
 import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
 import '../widgets/buttons.dart';
@@ -9,8 +10,11 @@ import '../widgets/module_toggle.dart';
 import '../widgets/screen_body.dart';
 import '../widgets/severity_badge.dart';
 import 'history_screen.dart';
+import 'legal_screen.dart';
+import 'profile_screen.dart';
+import 'sign_in_screen.dart';
 
-/// 09 · Settings — preferences, safety controls and app info.
+/// 09 · Settings — account, preferences, safety controls and app info.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -19,51 +23,25 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool _darkGlass = true;
   bool _haptics = true;
-  bool _motion = true;
   bool _alerts = true;
 
-  void _showEthicsPolicy() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.surface2,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
-      ),
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Legal & ethics', style: AppText.heading2),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                '• Only assess systems you own or have written permission to test.\n'
-                '• Stay inside the approved scope and request caps.\n'
-                '• Stop immediately if a service is disrupted.\n'
-                '• Store evidence securely and share reports only with the owner.',
-                style: AppText.body.copyWith(height: 1.9),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              GradientButton(label: 'Got it', onPressed: () => Navigator.of(context).pop()),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  void _push(Widget screen) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
   Future<void> _confirmClearHistory() async {
+    final count = AppStore.assessments.value.length;
+    if (count == 0) {
+      showPrototypeMessage(context, 'History is already empty.');
+      return;
+    }
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: AppColors.surface2,
         title: Text('Clear history?', style: AppText.heading3),
         content: Text(
-          'This removes all saved assessments from this device.',
+          'This removes all $count saved assessments and their reports from this device.',
           style: AppText.body,
         ),
         actions: [
@@ -79,7 +57,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (ok == true && mounted) {
-      showPrototypeMessage(context, 'History cleared (sample data — nothing was deleted).');
+      AppStore.clearHistory();
+      showPrototypeMessage(
+        context,
+        'History cleared ($count assessments removed).',
+      );
     }
   }
 
@@ -98,20 +80,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
         Text('Settings', style: AppText.heading1),
         const SizedBox(height: AppSpacing.xl),
 
-        // Appearance
-        GlassCard(
-          padding: EdgeInsets.zero,
-          child: ModuleRow(
-            icon: Icons.contrast,
-            title: 'Appearance',
-            subtitle: _darkGlass ? 'Dark glass · Tap to toggle' : 'Light glass · Week 13',
-            showDivider: false,
-            onTap: () => setState(() => _darkGlass = !_darkGlass),
-            trailing: GlowToggle(
-              value: _darkGlass,
-              onChanged: (v) => setState(() => _darkGlass = v),
-            ),
-          ),
+        // Account
+        ValueListenableBuilder<UserProfile?>(
+          valueListenable: AppStore.user,
+          builder: (context, user, _) {
+            final u = user ?? SampleData.defaultUser;
+            return GlassCard(
+              onTap: () => _push(const ProfileScreen()),
+              child: Row(
+                children: [
+                  IconBox(label: u.initials),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(u.name, style: AppText.itemTitle),
+                        const SizedBox(height: 2),
+                        Text(
+                          u.email,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.itemSub,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Chevron(),
+                ],
+              ),
+            );
+          },
         ),
 
         const SectionHeader('Experience'),
@@ -119,24 +117,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
           padding: EdgeInsets.zero,
           child: Column(
             children: [
+              const ModuleRow(
+                icon: Icons.contrast,
+                title: 'Appearance',
+                subtitle: 'Dark glass theme',
+                trailing: SeverityBadge('Dark', severity: Severity.info),
+              ),
               ModuleRow(
                 icon: Icons.vibration,
                 title: 'Haptic feedback',
                 subtitle: 'Subtle tactile confirmations',
-                trailing: GlowToggle(value: _haptics, onChanged: (v) => setState(() => _haptics = v)),
+                trailing: GlowToggle(
+                  value: _haptics,
+                  onChanged: (v) => setState(() => _haptics = v),
+                ),
               ),
-              ModuleRow(
-                icon: Icons.radar,
-                title: 'Motion effects',
-                subtitle: 'Radar sweep and transitions',
-                trailing: GlowToggle(value: _motion, onChanged: (v) => setState(() => _motion = v)),
+              ValueListenableBuilder<bool>(
+                valueListenable: AppStore.motionEnabled,
+                builder: (context, motion, _) => ModuleRow(
+                  icon: Icons.radar,
+                  title: 'Motion effects',
+                  subtitle: motion
+                      ? 'Radar sweep and transitions'
+                      : 'Animations paused',
+                  onTap: () => AppStore.motionEnabled.value = !motion,
+                  trailing: GlowToggle(
+                    value: motion,
+                    onChanged: (v) => AppStore.motionEnabled.value = v,
+                  ),
+                ),
               ),
               ModuleRow(
                 icon: Icons.notifications_active_outlined,
                 title: 'Scan completion alerts',
                 subtitle: 'Notify when reports are ready',
                 showDivider: false,
-                trailing: GlowToggle(value: _alerts, onChanged: (v) => setState(() => _alerts = v)),
+                trailing: GlowToggle(
+                  value: _alerts,
+                  onChanged: (v) => setState(() => _alerts = v),
+                ),
               ),
             ],
           ),
@@ -158,16 +177,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 title: 'Legal & ethics',
                 subtitle: 'Authorization and scope policy',
                 trailing: const Chevron(),
-                onTap: _showEthicsPolicy,
+                onTap: () => _push(const LegalScreen()),
               ),
-              ModuleRow(
-                icon: Icons.description_outlined,
-                title: 'Assessment history',
-                subtitle: 'Local saved records',
-                showDivider: false,
-                trailing: const Chevron(),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const HistoryScreen(showBack: true)),
+              ValueListenableBuilder<List<Assessment>>(
+                valueListenable: AppStore.assessments,
+                builder: (context, items, _) => ModuleRow(
+                  icon: Icons.description_outlined,
+                  title: 'Assessment history',
+                  subtitle: '${items.length} local saved records',
+                  showDivider: false,
+                  trailing: const Chevron(),
+                  onTap: () => _push(const HistoryScreen(showBack: true)),
                 ),
               ),
             ],
@@ -178,7 +198,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         GlassCard(
           child: Column(
             children: keyValueRows(const {
-              'Version': '1.0.0 · Semester build',
+              'Version': '1.1.0 · Week 13 build',
               'Design system': 'ReconX Glass UI v2',
             }),
           ),
@@ -191,8 +211,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
           danger: true,
           onPressed: _confirmClearHistory,
         ),
+        const SizedBox(height: AppSpacing.sm),
+        GhostButton(
+          label: 'Sign out',
+          icon: Icons.logout_rounded,
+          onPressed: () => confirmAndSignOut(context),
+        ),
         const SizedBox(height: AppSpacing.lg),
-        const Eyebrow('Built for authorized security work', align: TextAlign.center),
+        const Eyebrow(
+          'Built for authorized security work',
+          align: TextAlign.center,
+        ),
       ],
     );
   }

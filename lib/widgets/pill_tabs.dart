@@ -38,7 +38,7 @@ class PillTabs extends StatelessWidget {
                     borderRadius: BorderRadius.circular(11),
                     gradient: i == selected
                         ? const LinearGradient(
-                            colors: [Color(0x2E00E5FF), Color(0x2E9B6DFF)],
+                            colors: [Color(0x2E3B82F6), Color(0x2E6366F1)],
                           )
                         : null,
                   ),

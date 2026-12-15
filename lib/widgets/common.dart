@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'motion.dart';
 
 /// "ReconX" wordmark with the cyan X.
 class BrandLogo extends StatelessWidget {
@@ -10,12 +11,20 @@ class BrandLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = AppText.brand.copyWith(fontSize: size, letterSpacing: -size * 0.06);
+    final style = AppText.brand.copyWith(
+      fontSize: size,
+      letterSpacing: -size * 0.06,
+    );
     return Text.rich(
       TextSpan(
         text: 'Recon',
         style: style,
-        children: [TextSpan(text: 'X', style: style.copyWith(color: AppColors.cyan))],
+        children: [
+          TextSpan(
+            text: 'X',
+            style: style.copyWith(color: AppColors.cyan),
+          ),
+        ],
       ),
     );
   }
@@ -48,26 +57,40 @@ class IconBox extends StatelessWidget {
   final bool small;
   final VoidCallback? onTap;
 
-  const IconBox({super.key, this.icon, this.label, this.small = false, this.onTap});
+  const IconBox({
+    super.key,
+    this.icon,
+    this.label,
+    this.small = false,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final size = small ? 36.0 : 44.0;
-    final radius = BorderRadius.circular(small ? AppRadius.iconBoxSm : AppRadius.iconBox);
+    final radius = BorderRadius.circular(
+      small ? AppRadius.iconBoxSm : AppRadius.iconBox,
+    );
 
-    return Container(
+    final box = Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         gradient: AppColors.iconBoxGradient,
         borderRadius: radius,
-        border: Border.all(color: const Color(0x3300E5FF)),
+        border: Border.all(color: const Color(0x333B82F6)),
+        boxShadow: const [BoxShadow(color: Color(0x143B82F6), blurRadius: 12)],
       ),
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
           borderRadius: radius,
-          onTap: onTap,
+          onTap: onTap == null
+              ? null
+              : () {
+                  tapFeedback();
+                  onTap!();
+                },
           child: Center(
             child: icon != null
                 ? Icon(icon, size: small ? 17 : 21, color: AppColors.cyan)
@@ -85,6 +108,8 @@ class IconBox extends StatelessWidget {
         ),
       ),
     );
+
+    return onTap == null ? box : Pressable(scale: 0.9, child: box);
   }
 }
 
@@ -94,7 +119,12 @@ class SectionHeader extends StatelessWidget {
   final String? trailing;
   final VoidCallback? onTrailingTap;
 
-  const SectionHeader(this.title, {super.key, this.trailing, this.onTrailingTap});
+  const SectionHeader(
+    this.title, {
+    super.key,
+    this.trailing,
+    this.onTrailingTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -130,14 +160,25 @@ class MonoText extends StatelessWidget {
   final double? letterSpacing;
   final TextAlign? align;
 
-  const MonoText(this.text, {super.key, this.color, this.size, this.letterSpacing, this.align});
+  const MonoText(
+    this.text, {
+    super.key,
+    this.color,
+    this.size,
+    this.letterSpacing,
+    this.align,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Text(
       text,
       textAlign: align,
-      style: AppText.mono.copyWith(color: color, fontSize: size, letterSpacing: letterSpacing),
+      style: AppText.mono.copyWith(
+        color: color,
+        fontSize: size,
+        letterSpacing: letterSpacing,
+      ),
     );
   }
 }
@@ -173,11 +214,18 @@ class KeyValueRow extends StatelessWidget {
             width: 104,
             child: Text(
               label,
-              style: AppText.itemSub.copyWith(color: AppColors.text3, fontWeight: FontWeight.w500),
+              style: AppText.itemSub.copyWith(
+                color: AppColors.text3,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
           Expanded(
-            child: MonoText(value, size: 11.5, color: valueColor ?? AppColors.kvValue),
+            child: MonoText(
+              value,
+              size: 11.5,
+              color: valueColor ?? AppColors.kvValue,
+            ),
           ),
         ],
       ),
@@ -186,7 +234,10 @@ class KeyValueRow extends StatelessWidget {
 }
 
 /// Builds a list of [KeyValueRow]s from a map, hiding the last divider.
-List<Widget> keyValueRows(Map<String, String> data, {Map<String, Color> colors = const {}}) {
+List<Widget> keyValueRows(
+  Map<String, String> data, {
+  Map<String, Color> colors = const {},
+}) {
   final entries = data.entries.toList();
   return [
     for (var i = 0; i < entries.length; i++)
@@ -232,19 +283,27 @@ class ScreenHeader extends StatelessWidget {
             const SizedBox(width: AppSpacing.md),
           ],
           Expanded(
-            child: leading ??
+            child:
+                leading ??
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (eyebrow != null) Eyebrow(eyebrow!),
                     if (title != null) ...[
                       const SizedBox(height: 4),
-                      Text(title!, style: AppText.heading2, overflow: TextOverflow.ellipsis),
+                      Text(
+                        title!,
+                        style: AppText.heading2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ],
                   ],
                 ),
           ),
-          if (trailing != null) ...[const SizedBox(width: AppSpacing.sm), trailing!],
+          if (trailing != null) ...[
+            const SizedBox(width: AppSpacing.sm),
+            trailing!,
+          ],
         ],
       ),
     );
@@ -268,7 +327,10 @@ class InfoChip extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: AppText.badge.copyWith(color: AppColors.text2, fontWeight: FontWeight.w600),
+        style: AppText.badge.copyWith(
+          color: AppColors.text2,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -300,7 +362,10 @@ class ConsentCheck extends StatelessWidget {
           SizedBox(
             width: 24,
             height: 24,
-            child: Checkbox(value: value, onChanged: (v) => onChanged(v ?? false)),
+            child: Checkbox(
+              value: value,
+              onChanged: (v) => onChanged(v ?? false),
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -309,7 +374,10 @@ class ConsentCheck extends StatelessWidget {
                 children: [
                   TextSpan(
                     text: boldText,
-                    style: const TextStyle(color: AppColors.text, fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                      color: AppColors.text,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   TextSpan(text: ' $text'),
                 ],
@@ -329,3 +397,6 @@ void showPrototypeMessage(BuildContext context, String message) {
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message)));
 }
+
+/// "1 item", "3 items" — correct singular / plural for counters.
+String countLabel(int n, String noun) => '$n ${n == 1 ? noun : '${noun}s'}';

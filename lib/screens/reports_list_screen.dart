@@ -23,7 +23,10 @@ class ReportsListScreen extends StatelessWidget {
     return ValueListenableBuilder<List<Assessment>>(
       valueListenable: AppStore.assessments,
       builder: (context, items, _) {
-        final total = items.fold(0, (sum, a) => sum + SampleData.findingsFor(a).length);
+        final total = items.fold(
+          0,
+          (sum, a) => sum + SampleData.findingsFor(a).length,
+        );
         final avg = items.isEmpty
             ? 0
             : (items.fold(0, (sum, a) => sum + a.score) / items.length).round();
@@ -58,12 +61,21 @@ class ReportsListScreen extends StatelessWidget {
               SectionHeader('Saved reports', trailing: '${items.length} total'),
               for (final a in items) ...[
                 ListItemCard(
-                  leading: const IconBox(icon: Icons.picture_as_pdf_outlined, small: true),
+                  leading: const IconBox(
+                    icon: Icons.picture_as_pdf_outlined,
+                    small: true,
+                  ),
                   title: a.domain,
                   subtitle: '${a.id} · ${a.when} · Score ${a.score}',
-                  trailing: SeverityBadge(a.badgeLabel, severity: a.badgeSeverity),
+                  trailing: SeverityBadge(
+                    a.badgeLabel,
+                    severity: a.badgeSeverity,
+                  ),
                   onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => ReportScreen(assessment: a, showBack: true)),
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          ReportScreen(assessment: a, showBack: true),
+                    ),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
@@ -76,10 +88,10 @@ class ReportsListScreen extends StatelessWidget {
   }
 
   Widget _summary(String value, String label) => Column(
-        children: [
-          Text(value, style: AppText.heading2),
-          const SizedBox(height: 2),
-          Eyebrow(label),
-        ],
-      );
+    children: [
+      Text(value, style: AppText.heading2),
+      const SizedBox(height: 2),
+      Eyebrow(label),
+    ],
+  );
 }

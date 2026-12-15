@@ -9,7 +9,11 @@ class RadarView extends StatefulWidget {
   final double size;
   final IconData icon;
 
-  const RadarView({super.key, this.size = 200, this.icon = Icons.hexagon_outlined});
+  const RadarView({
+    super.key,
+    this.size = 200,
+    this.icon = Icons.hexagon_outlined,
+  });
 
   @override
   State<RadarView> createState() => _RadarViewState();
@@ -71,12 +75,18 @@ class _RadarViewState extends State<RadarView> with TickerProviderStateMixin {
           Container(
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: const Color(0x4D00E5FF)),
+              border: Border.all(color: const Color(0x4D3B82F6)),
               gradient: const RadialGradient(
-                colors: [Color(0x1A00E5FF), Color(0x0A9B6DFF), Colors.transparent],
+                colors: [
+                  Color(0x1A3B82F6),
+                  Color(0x0A6366F1),
+                  Colors.transparent,
+                ],
                 stops: [0, .65, .7],
               ),
-              boxShadow: const [BoxShadow(color: Color(0x1400E5FF), blurRadius: 40)],
+              boxShadow: const [
+                BoxShadow(color: Color(0x143B82F6), blurRadius: 40),
+              ],
             ),
             child: CustomPaint(size: Size.square(s), painter: _RingsPainter()),
           ),
@@ -87,7 +97,11 @@ class _RadarViewState extends State<RadarView> with TickerProviderStateMixin {
               decoration: const BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: SweepGradient(
-                  colors: [Colors.transparent, Colors.transparent, Color(0x6600E5FF)],
+                  colors: [
+                    Colors.transparent,
+                    Colors.transparent,
+                    Color(0x663B82F6),
+                  ],
                   stops: [0, .7, 1],
                 ),
               ),
@@ -107,7 +121,7 @@ class _RadarViewState extends State<RadarView> with TickerProviderStateMixin {
                   color: AppColors.mint,
                   boxShadow: [
                     BoxShadow(color: AppColors.mint, blurRadius: 14),
-                    BoxShadow(color: Color(0x6600E5A0), blurRadius: 28),
+                    BoxShadow(color: Color(0x6622C55E), blurRadius: 28),
                   ],
                 ),
               ),
@@ -132,14 +146,18 @@ class _RingsPainter extends CustomPainter {
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1
-      ..color = const Color(0x1A00E5FF);
+      ..color = const Color(0x1A3B82F6);
     final maxR = size.width / 2;
     const spacing = 32.0;
     for (var r = spacing; r < maxR; r += spacing) {
       canvas.drawCircle(center, r, paint);
     }
     // Cross-hair lines
-    canvas.drawLine(Offset(center.dx, 0), Offset(center.dx, size.height), paint);
+    canvas.drawLine(
+      Offset(center.dx, 0),
+      Offset(center.dx, size.height),
+      paint,
+    );
     canvas.drawLine(Offset(0, center.dy), Offset(size.width, center.dy), paint);
   }
 

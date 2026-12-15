@@ -15,7 +15,11 @@ class FindingDetailScreen extends StatelessWidget {
   final Finding finding;
   final Assessment assessment;
 
-  const FindingDetailScreen({super.key, required this.finding, required this.assessment});
+  const FindingDetailScreen({
+    super.key,
+    required this.finding,
+    required this.assessment,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -37,11 +41,14 @@ class FindingDetailScreen extends StatelessWidget {
 
         GlassCard(
           child: Column(
-            children: keyValueRows({
-              'Target': assessment.domain,
-              'Affected': f.affected,
-              'Severity': f.severity.name.toUpperCase(),
-            }, colors: {'Severity': severityColor(f.severity)}),
+            children: keyValueRows(
+              {
+                'Target': assessment.domain,
+                'Affected': f.affected,
+                'Severity': f.severity.name.toUpperCase(),
+              },
+              colors: {'Severity': severityColor(f.severity)},
+            ),
           ),
         ),
 
@@ -58,7 +65,9 @@ class FindingDetailScreen extends StatelessWidget {
             children: [
               for (var i = 0; i < f.verifySteps.length; i++)
                 Padding(
-                  padding: EdgeInsets.only(bottom: i == f.verifySteps.length - 1 ? 0 : 10),
+                  padding: EdgeInsets.only(
+                    bottom: i == f.verifySteps.length - 1 ? 0 : 10,
+                  ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -76,7 +85,9 @@ class FindingDetailScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 10),
-                      Expanded(child: Text(f.verifySteps[i], style: AppText.body)),
+                      Expanded(
+                        child: Text(f.verifySteps[i], style: AppText.body),
+                      ),
                     ],
                   ),
                 ),
@@ -89,13 +100,14 @@ class FindingDetailScreen extends StatelessWidget {
         ValueListenableBuilder<Set<String>>(
           valueListenable: AppStore.reviewedFindings,
           builder: (context, reviewed, _) {
-            final done = reviewed.contains(f.id);
+            final key = AppStore.reviewKey(assessment.id, f.id);
+            final done = reviewed.contains(key);
             return done
                 ? GhostButton(
                     label: 'Reviewed · tap to undo',
                     icon: Icons.check_circle,
                     onPressed: () {
-                      AppStore.toggleReviewed(f.id);
+                      AppStore.toggleReviewed(key);
                       showPrototypeMessage(context, 'Marked as not reviewed.');
                     },
                   )
@@ -103,8 +115,11 @@ class FindingDetailScreen extends StatelessWidget {
                     label: 'Mark as reviewed',
                     icon: Icons.done_all_rounded,
                     onPressed: () {
-                      AppStore.toggleReviewed(f.id);
-                      showPrototypeMessage(context, '"${f.title}" marked as reviewed.');
+                      AppStore.toggleReviewed(key);
+                      showPrototypeMessage(
+                        context,
+                        '"${f.title}" marked as reviewed.',
+                      );
                     },
                   );
           },

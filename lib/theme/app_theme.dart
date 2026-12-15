@@ -1,43 +1,51 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// All colours from the ReconX Glass UI v2 design tokens.
+import '../widgets/motion.dart';
+
+/// ReconX design tokens — graphite surfaces with a single blue accent.
+/// (Token names such as `cyan` are kept so screens did not need renaming:
+/// `cyan` is the primary accent, `violet` the secondary indigo.)
 /// Defined once here so every screen uses the same palette.
 class AppColors {
   AppColors._();
 
   // Core palette
-  static const bg = Color(0xFF060B15);
-  static const surface = Color(0xFF0A1120);
-  static const surface2 = Color(0xFF0F1929);
-  static const border = Color(0x1A82B4FF); // rgba(130,180,255,.10)
-  static const border2 = Color(0x2E82B4FF); // rgba(130,180,255,.18)
-  static const glassBorder = Color(0x1F82B4FF); // rgba(130,180,255,.12)
+  static const bg = Color(0xFF0B0D12);
+  static const surface = Color(0xFF111318);
+  static const surface2 = Color(0xFF171A21);
+  static const border = Color(0x1A94A3B8); // rgba(130,180,255,.10)
+  static const border2 = Color(0x2E94A3B8); // rgba(130,180,255,.18)
+  static const glassBorder = Color(0x1F94A3B8); // rgba(130,180,255,.12)
 
   // Text
-  static const text = Color(0xFFE8F2FF);
-  static const text2 = Color(0xFF8FA8C8);
-  static const text3 = Color(0xFF566A84);
-  static const monoText = Color(0xFFA8EEFA);
-  static const kvValue = Color(0xFFC7F4FF);
+  static const text = Color(0xFFF5F7FA);
+  static const text2 = Color(0xFF9AA3B2);
+  static const text3 = Color(0xFF5F6878);
+  static const monoText = Color(0xFFB9C8DE);
+  static const kvValue = Color(0xFFE2E8F0);
 
   // Brand accents
-  static const cyan = Color(0xFF00E5FF);
-  static const cyan2 = Color(0xFF00BCD4);
-  static const violet = Color(0xFF9B6DFF);
-  static const mint = Color(0xFF00E5A0);
-  static const red = Color(0xFFFF3B5C);
-  static const amber = Color(0xFFFFB020);
-  static const yellow = Color(0xFFFFD93D);
-  static const blue = Color(0xFF4FC3F7);
-  static const lavender = Color(0xFFC4B5FD);
+  static const cyan = Color(0xFF3B82F6);
+  static const cyan2 = Color(0xFF2563EB);
+  static const violet = Color(0xFF6366F1);
+  static const mint = Color(0xFF22C55E);
+  static const red = Color(0xFFEF4444);
+  static const amber = Color(0xFFF59E0B);
+  static const yellow = Color(0xFFEAB308);
+  static const blue = Color(0xFF7DD3FC);
+  static const lavender = Color(0xFFA5B4FC);
 
   // Gradients
   static const primaryGradient = LinearGradient(
-    colors: [cyan, Color(0xFF60A5FA), violet],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF4F8EF7), Color(0xFF2563EB)],
   );
 
-  static const progressGradient = LinearGradient(colors: [cyan, violet]);
+  static const progressGradient = LinearGradient(
+    colors: [Color(0xFF60A5FA), cyan],
+  );
 
   static const glassGradient = LinearGradient(
     begin: Alignment.topLeft,
@@ -48,20 +56,20 @@ class AppColors {
   static const heroGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0x1F00E5FF), Color(0x299B6DFF), Color(0x0F00E5A0)],
+    colors: [Color(0x1A3B82F6), Color(0x0D6366F1), Color(0x05FFFFFF)],
     stops: [0, .6, 1],
   );
 
   static const iconBoxGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0x2400E5FF), Color(0x1A9B6DFF)],
+    colors: [Color(0x243B82F6), Color(0x1A6366F1)],
   );
 
   static const screenGradient = LinearGradient(
     begin: Alignment(-0.4, -1),
     end: Alignment(0.4, 1),
-    colors: [Color(0xFF131E31), Color(0xFF0B1522), Color(0xFF111B2A)],
+    colors: [Color(0xFF111318), Color(0xFF0B0D12), Color(0xFF0E1016)],
     stops: [0, .55, 1],
   );
 }
@@ -102,76 +110,71 @@ class AppText {
   AppText._();
 
   static TextStyle get brand => GoogleFonts.inter(
-        fontSize: 23,
-        fontWeight: FontWeight.w900,
-        letterSpacing: -1.4,
-        color: AppColors.text,
-      );
+    fontSize: 23,
+    fontWeight: FontWeight.w900,
+    letterSpacing: -1.4,
+    color: AppColors.text,
+  );
 
   static TextStyle get eyebrow => GoogleFonts.inter(
-        fontSize: 10.5,
-        fontWeight: FontWeight.w800,
-        letterSpacing: 1.4,
-        color: AppColors.text3,
-      );
+    fontSize: 10.5,
+    fontWeight: FontWeight.w800,
+    letterSpacing: 1.4,
+    color: AppColors.text3,
+  );
 
   static TextStyle get heading1 => GoogleFonts.inter(
-        fontSize: 30,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -1.4,
-        height: 1.12,
-        color: AppColors.text,
-      );
+    fontSize: 30,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -1.4,
+    height: 1.12,
+    color: AppColors.text,
+  );
 
   static TextStyle get heading2 => GoogleFonts.inter(
-        fontSize: 23,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.9,
-        height: 1.2,
-        color: AppColors.text,
-      );
+    fontSize: 23,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.9,
+    height: 1.2,
+    color: AppColors.text,
+  );
 
   static TextStyle get heading3 => GoogleFonts.inter(
-        fontSize: 15.5,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.4,
-        color: AppColors.text,
-      );
+    fontSize: 15.5,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.4,
+    color: AppColors.text,
+  );
 
-  static TextStyle get body => GoogleFonts.inter(
-        fontSize: 12.5,
-        height: 1.6,
-        color: AppColors.text2,
-      );
+  static TextStyle get body =>
+      GoogleFonts.inter(fontSize: 12.5, height: 1.6, color: AppColors.text2);
 
   static TextStyle get itemTitle => GoogleFonts.inter(
-        fontSize: 14,
-        fontWeight: FontWeight.w700,
-        color: AppColors.text,
-      );
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
+    color: AppColors.text,
+  );
 
-  static TextStyle get itemSub => GoogleFonts.inter(
-        fontSize: 11.5,
-        color: AppColors.text2,
-      );
+  static TextStyle get itemSub =>
+      GoogleFonts.inter(fontSize: 11.5, color: AppColors.text2);
 
   static TextStyle get button => GoogleFonts.inter(
-        fontSize: 13.5,
-        fontWeight: FontWeight.w800,
-        letterSpacing: 0.5,
-      );
+    fontSize: 13.5,
+    fontWeight: FontWeight.w800,
+    letterSpacing: 0.5,
+  );
 
   static TextStyle get badge => GoogleFonts.inter(
-        fontSize: 10,
-        fontWeight: FontWeight.w800,
-        letterSpacing: 0.6,
-      );
+    fontSize: 10,
+    fontWeight: FontWeight.w800,
+    letterSpacing: 0.6,
+  );
 
   static TextStyle get mono => GoogleFonts.jetBrainsMono(
-        fontSize: 11.5,
-        height: 1.5,
-        color: AppColors.monoText,
-      );
+    fontSize: 11.5,
+    height: 1.5,
+    color: AppColors.monoText,
+  );
 }
 
 /// The app-wide Material theme.
@@ -185,7 +188,7 @@ ThemeData buildAppTheme() {
       secondary: AppColors.violet,
       surface: AppColors.surface,
       error: AppColors.red,
-      onPrimary: Color(0xFF07121E),
+      onPrimary: Color(0xFFFFFFFF),
       onSurface: AppColors.text,
     ),
     scaffoldBackgroundColor: AppColors.bg,
@@ -193,6 +196,19 @@ ThemeData buildAppTheme() {
 
   return base.copyWith(
     splashFactory: InkSparkle.splashFactory,
+    // Every pushed screen uses the same premium rise-and-fade transition.
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: PremiumPageTransitionsBuilder(),
+        TargetPlatform.iOS: PremiumPageTransitionsBuilder(),
+        TargetPlatform.windows: PremiumPageTransitionsBuilder(),
+        TargetPlatform.macOS: PremiumPageTransitionsBuilder(),
+        TargetPlatform.linux: PremiumPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: PremiumPageTransitionsBuilder(),
+      },
+    ),
+    highlightColor: Colors.transparent,
+    splashColor: const Color(0x143B82F6),
     checkboxTheme: CheckboxThemeData(
       side: const BorderSide(color: AppColors.text3, width: 1.5),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
@@ -201,7 +217,7 @@ ThemeData buildAppTheme() {
             ? AppColors.cyan
             : Colors.transparent,
       ),
-      checkColor: const WidgetStatePropertyAll(Color(0xFF07121E)),
+      checkColor: const WidgetStatePropertyAll(Color(0xFFFFFFFF)),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,

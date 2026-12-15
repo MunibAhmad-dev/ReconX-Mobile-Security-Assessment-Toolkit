@@ -16,7 +16,9 @@ class AppStore {
   static final user = ValueNotifier<UserProfile?>(null);
 
   /// Saved assessments, newest first. Week 14: Firestore read.
-  static final assessments = ValueNotifier<List<Assessment>>(List.of(SampleData.assessments));
+  static final assessments = ValueNotifier<List<Assessment>>(
+    List.of(SampleData.assessments),
+  );
 
   /// "Motion effects" setting — turns the radar animations on/off.
   static final motionEnabled = ValueNotifier<bool>(true);
@@ -27,7 +29,9 @@ class AppStore {
   // ── Auth (Week 14: FirebaseAuth) ───────────────────────────
   static void signIn({required String email, String? name}) {
     user.value = UserProfile(
-      name: (name == null || name.trim().isEmpty) ? SampleData.defaultUser.name : name.trim(),
+      name: (name == null || name.trim().isEmpty)
+          ? SampleData.defaultUser.name
+          : name.trim(),
       email: email.trim(),
       organization: SampleData.defaultUser.organization,
     );
@@ -38,7 +42,8 @@ class AppStore {
   static void updateProfile(UserProfile profile) => user.value = profile;
 
   // ── Assessments (Week 14: Firestore write / delete) ────────
-  static void addAssessment(Assessment a) => assessments.value = [a, ...assessments.value];
+  static void addAssessment(Assessment a) =>
+      assessments.value = [a, ...assessments.value];
 
   static void clearHistory() => assessments.value = [];
 
@@ -51,9 +56,14 @@ class AppStore {
     return 'RX-${(max + 1).toString().padLeft(4, '0')}';
   }
 
-  static void toggleReviewed(String findingId) {
+  /// Reviewed state is stored per assessment, so reviewing F-02 in one
+  /// assessment does not mark it in another.
+  static String reviewKey(String assessmentId, String findingId) =>
+      '$assessmentId/$findingId';
+
+  static void toggleReviewed(String key) {
     final next = Set.of(reviewedFindings.value);
-    next.contains(findingId) ? next.remove(findingId) : next.add(findingId);
+    next.contains(key) ? next.remove(key) : next.add(key);
     reviewedFindings.value = next;
   }
 

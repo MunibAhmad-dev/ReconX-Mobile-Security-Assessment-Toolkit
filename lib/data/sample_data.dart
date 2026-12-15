@@ -33,18 +33,27 @@ class UserProfile {
   final String email;
   final String organization;
 
-  const UserProfile({required this.name, required this.email, this.organization = ''});
+  const UserProfile({
+    required this.name,
+    required this.email,
+    this.organization = '',
+  });
 
   String get firstName => name.trim().split(' ').first;
 
   String get initials {
-    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
     if (parts.isEmpty) return '?';
     if (parts.length == 1) return parts.first[0].toUpperCase();
     return (parts.first[0] + parts.last[0]).toUpperCase();
   }
 
-  UserProfile copyWith({String? name, String? email, String? organization}) => UserProfile(
+  UserProfile copyWith({String? name, String? email, String? organization}) =>
+      UserProfile(
         name: name ?? this.name,
         email: email ?? this.email,
         organization: organization ?? this.organization,
@@ -70,7 +79,13 @@ class ScanStep {
   final String queuedText;
   final String doneTime;
 
-  const ScanStep(this.module, this.title, this.runningText, this.queuedText, this.doneTime);
+  const ScanStep(
+    this.module,
+    this.title,
+    this.runningText,
+    this.queuedText,
+    this.doneTime,
+  );
 
   /// Status for a simulated overall progress (0–1), step [index] of [total].
   StepStatus statusAt(double progress, int index, int total) {
@@ -131,7 +146,13 @@ class StatItem {
   final Color trendColor;
   final List<double> spark;
 
-  const StatItem(this.value, this.label, this.trend, this.trendColor, this.spark);
+  const StatItem(
+    this.value,
+    this.label,
+    this.trend,
+    this.trendColor,
+    this.spark,
+  );
 }
 
 class PolicySection {
@@ -191,31 +212,105 @@ class SampleData {
   ];
 
   static const onboardingFeatures = [
-    ScanModule('Reconnaissance', 'Discover publicly observable assets', Icons.radar, true),
-    ScanModule('Analysis', 'Review configuration and security signals', Icons.analytics_outlined, true),
-    ScanModule('Reporting', 'Document evidence and recommendations', Icons.description_outlined, true),
+    ScanModule(
+      'Reconnaissance',
+      'Discover publicly observable assets',
+      Icons.radar,
+      true,
+    ),
+    ScanModule(
+      'Analysis',
+      'Review configuration and security signals',
+      Icons.analytics_outlined,
+      true,
+    ),
+    ScanModule(
+      'Reporting',
+      'Document evidence and recommendations',
+      Icons.description_outlined,
+      true,
+    ),
   ];
 
   static const modules = [
-    ScanModule('Reconnaissance', 'DNS, IP, domain and public files', Icons.radar, true),
-    ScanModule('Security headers', 'HTTP security configuration', Icons.shield_outlined, true),
-    ScanModule('Rate limiter', 'Low-frequency controlled checks', Icons.speed, false),
-    ScanModule('Fingerprinting', 'Public technology indicators', Icons.fingerprint, true),
+    ScanModule(
+      'Reconnaissance',
+      'DNS, IP, domain and public files',
+      Icons.radar,
+      true,
+    ),
+    ScanModule(
+      'Security headers',
+      'HTTP security configuration',
+      Icons.shield_outlined,
+      true,
+    ),
+    ScanModule(
+      'Rate limiter',
+      'Low-frequency controlled checks',
+      Icons.speed,
+      false,
+    ),
+    ScanModule(
+      'Fingerprinting',
+      'Public technology indicators',
+      Icons.fingerprint,
+      true,
+    ),
   ];
 
   static const scanSteps = [
-    ScanStep('Reconnaissance', 'DNS reconnaissance', 'Resolving records…', 'Queued', '1.2s'),
-    ScanStep('Security headers', 'HTTP headers', 'Fetching response headers…', 'Queued', '0.8s'),
-    ScanStep('Fingerprinting', 'Technology indicators', 'Collecting public signals…', 'Queued', '1.6s'),
-    ScanStep('Rate limiter', 'Rate limiter check', 'Sending low-frequency probes…', 'Queued · conservative profile', '2.4s'),
+    ScanStep(
+      'Reconnaissance',
+      'DNS reconnaissance',
+      'Resolving records…',
+      'Queued',
+      '1.2s',
+    ),
+    ScanStep(
+      'Security headers',
+      'HTTP headers',
+      'Fetching response headers…',
+      'Queued',
+      '0.8s',
+    ),
+    ScanStep(
+      'Fingerprinting',
+      'Technology indicators',
+      'Collecting public signals…',
+      'Queued',
+      '1.6s',
+    ),
+    ScanStep(
+      'Rate limiter',
+      'Rate limiter check',
+      'Sending low-frequency probes…',
+      'Queued · conservative profile',
+      '2.4s',
+    ),
   ];
 
   static const scanLog = [
     LogEntry('10:42:01', 'Resolving DNS…', 0, module: 'Reconnaissance'),
     LogEntry('10:42:02', 'A record · 1 result', .15, module: 'Reconnaissance'),
-    LogEntry('10:42:03', 'Fetching response headers…', .3, module: 'Security headers'),
-    LogEntry('10:42:04', 'Inspecting public indicators…', .5, module: 'Fingerprinting'),
-    LogEntry('10:42:06', 'Rate check · 10 request cap', .75, module: 'Rate limiter'),
+    LogEntry(
+      '10:42:03',
+      'Fetching response headers…',
+      .3,
+      module: 'Security headers',
+    ),
+    LogEntry(
+      '10:42:04',
+      'Inspecting public indicators…',
+      .5,
+      module: 'Fingerprinting',
+    ),
+    LogEntry(
+      '10:42:06',
+      'Rate check · 10 request cap',
+      .75,
+      module: 'Rate limiter',
+    ),
     LogEntry('10:42:08', 'Assessment complete', 1),
   ];
 
@@ -238,11 +333,36 @@ class SampleData {
   };
 
   static const headerChecks = [
-    HeaderCheck('Strict-Transport-Security', 'HSTS policy detected', 'PASS', Severity.pass),
-    HeaderCheck('Content-Security-Policy', 'Review policy directives', 'WARN', Severity.high),
-    HeaderCheck('X-Content-Type-Options', 'nosniff detected', 'PASS', Severity.pass),
-    HeaderCheck('Referrer-Policy', 'Recommend strict-origin-when-cross-origin', 'MISSING', Severity.medium),
-    HeaderCheck('Permissions-Policy', 'Header not present', 'MISSING', Severity.medium),
+    HeaderCheck(
+      'Strict-Transport-Security',
+      'HSTS policy detected',
+      'PASS',
+      Severity.pass,
+    ),
+    HeaderCheck(
+      'Content-Security-Policy',
+      'Review policy directives',
+      'WARN',
+      Severity.high,
+    ),
+    HeaderCheck(
+      'X-Content-Type-Options',
+      'nosniff detected',
+      'PASS',
+      Severity.pass,
+    ),
+    HeaderCheck(
+      'Referrer-Policy',
+      'Recommend strict-origin-when-cross-origin',
+      'MISSING',
+      Severity.medium,
+    ),
+    HeaderCheck(
+      'Permissions-Policy',
+      'Header not present',
+      'MISSING',
+      Severity.medium,
+    ),
   ];
 
   /// Response-time samples for the Rate tab chart (0 = fast, 1 = slow).
@@ -264,7 +384,8 @@ class SampleData {
       severity: Severity.high,
       evidence: 'Evidence: Content-Security-Policy response header requires review of directives.',
       recommendation: 'Recommendation: define a restrictive policy.',
-      detail: 'The Content-Security-Policy header allows broad sources. A loose policy reduces '
+      detail:
+          'The Content-Security-Policy header allows broad sources. A loose policy reduces '
           'protection against injected scripts and content.',
       affected: 'Content-Security-Policy header',
       verifySteps: [
@@ -279,7 +400,8 @@ class SampleData {
       severity: Severity.medium,
       evidence: 'Evidence: Header not present in the sample response.',
       recommendation: 'Recommendation: set an appropriate referrer policy.',
-      detail: 'Without a Referrer-Policy the browser may send full URLs to other sites, '
+      detail:
+          'Without a Referrer-Policy the browser may send full URLs to other sites, '
           'which can leak paths or query parameters.',
       affected: 'Referrer-Policy header',
       verifySteps: [
@@ -292,8 +414,10 @@ class SampleData {
       title: 'Missing Permissions-Policy',
       severity: Severity.medium,
       evidence: 'Evidence: Permissions-Policy header not returned.',
-      recommendation: 'Recommendation: disable browser features the site does not use.',
-      detail: 'Permissions-Policy limits access to features such as camera, microphone and '
+      recommendation:
+          'Recommendation: disable browser features the site does not use.',
+      detail:
+          'Permissions-Policy limits access to features such as camera, microphone and '
           'geolocation. Setting it reduces what embedded content can request.',
       affected: 'Permissions-Policy header',
       verifySteps: [
@@ -318,9 +442,14 @@ class SampleData {
 
   /// Count per severity for the results grid.
   static Map<Severity, int> severityCounts(List<Finding> list) => {
-        for (final s in const [Severity.critical, Severity.high, Severity.medium, Severity.low])
-          s: list.where((f) => f.severity == s).length,
-      };
+    for (final s in const [
+      Severity.critical,
+      Severity.high,
+      Severity.medium,
+      Severity.low,
+    ])
+      s: list.where((f) => f.severity == s).length,
+  };
 
   static const legalSections = [
     PolicySection(

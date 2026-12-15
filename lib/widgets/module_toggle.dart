@@ -22,10 +22,10 @@ class GlowToggle extends StatelessWidget {
           height: 26,
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
-            color: value ? const Color(0x4000E5FF) : const Color(0x1AFFFFFF),
+            color: value ? const Color(0x403B82F6) : const Color(0x1AFFFFFF),
             borderRadius: BorderRadius.circular(99),
             border: Border.all(
-              color: value ? const Color(0x6600E5FF) : const Color(0x1FFFFFFF),
+              color: value ? const Color(0x663B82F6) : const Color(0x1FFFFFFF),
             ),
           ),
           child: AnimatedAlign(
@@ -39,7 +39,9 @@ class GlowToggle extends StatelessWidget {
                 shape: BoxShape.circle,
                 color: value ? AppColors.cyan : AppColors.text2,
                 boxShadow: value
-                    ? const [BoxShadow(color: Color(0x9900E5FF), blurRadius: 10)]
+                    ? const [
+                        BoxShadow(color: Color(0x993B82F6), blurRadius: 10),
+                      ]
                     : null,
               ),
             ),
@@ -110,6 +112,10 @@ class Chevron extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Icon(Icons.chevron_right_rounded, color: AppColors.text3, size: 22);
+    return const Icon(
+      Icons.chevron_right_rounded,
+      color: AppColors.text3,
+      size: 22,
+    );
   }
 }

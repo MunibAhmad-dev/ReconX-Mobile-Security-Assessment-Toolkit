@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'motion.dart';
+
+const _onGradient = Color(0xFFFFFFFF);
 
 /// Main call-to-action: cyan → blue → violet gradient, uppercase label.
-/// Pass `onPressed: null` to show the disabled state, and `loading: true`
-/// to show a spinner while an action is running (taps are ignored).
+///
+/// * A band of light sweeps across it every few seconds.
+/// * It presses in slightly and gives a haptic tick when tapped.
+/// * `onPressed: null` shows the disabled state.
+/// * `loading: true` swaps the icon for a spinner and ignores taps.
 class GradientButton extends StatelessWidget {
   final String label;
   final IconData? icon;
@@ -26,54 +32,99 @@ class GradientButton extends StatelessWidget {
     final enabled = onPressed != null || loading;
     final shape = BorderRadius.circular(AppRadius.button);
 
-    return AnimatedOpacity(
-      duration: const Duration(milliseconds: 200),
-      opacity: enabled ? 1 : 0.35,
-      child: Container(
-        width: expand ? double.infinity : null,
-        height: 52,
-        decoration: BoxDecoration(
-          gradient: AppColors.primaryGradient,
-          borderRadius: shape,
-          boxShadow: enabled
-              ? const [
-                  BoxShadow(color: Color(0x3300E5FF), blurRadius: 20, offset: Offset(0, 4)),
-                ]
-              : null,
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
+    return Pressable(
+      enabled: enabled && !loading,
+      child: AnimatedOpacity(
+        duration: Motion.medium,
+        opacity: enabled ? 1 : 0.4,
+        child: AnimatedContainer(
+          duration: Motion.medium,
+          width: expand ? double.infinity : null,
+          height: 54,
+          decoration: BoxDecoration(
+            gradient: AppColors.primaryGradient,
             borderRadius: shape,
-            onTap: loading ? null : onPressed,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (loading) ...[
-                    const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.2,
-                        color: Color(0xFF07121E),
-                      ),
+            boxShadow: enabled
+                ? const [
+                    BoxShadow(
+                      color: Color(0x383B82F6),
+                      blurRadius: 20,
+                      offset: Offset(0, 8),
                     ),
-                    const SizedBox(width: 10),
-                  ] else if (icon != null) ...[
-                    Icon(icon, size: 18, color: const Color(0xFF07121E)),
-                    const SizedBox(width: 8),
-                  ],
-                  Flexible(
-                    child: Text(
-                      label.toUpperCase(),
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.button.copyWith(color: const Color(0xFF07121E)),
+                  ]
+                : const [],
+          ),
+          child: Shimmer(
+            enabled: enabled && !loading,
+            borderRadius: shape,
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: shape,
+                splashColor: const Color(0x33FFFFFF),
+                onTap: loading || onPressed == null
+                    ? null
+                    : () {
+                        tapFeedback();
+                        onPressed!();
+                      },
+                child: Container(
+                  height: 54,
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                  // Soft glossy highlight on the upper half.
+                  decoration: BoxDecoration(
+                    borderRadius: shape,
+                    gradient: const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x1FFFFFFF), Color(0x00FFFFFF)],
+                      stops: [0, 0.55],
                     ),
                   ),
-                ],
+                  child: Row(
+                    mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      AnimatedSwitcher(
+                        duration: Motion.medium,
+                        transitionBuilder: (c, a) => ScaleTransition(
+                          scale: a,
+                          child: FadeTransition(opacity: a, child: c),
+                        ),
+                        child: loading
+                            ? const Padding(
+                                key: ValueKey('spin'),
+                                padding: EdgeInsets.only(right: 10),
+                                child: SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    color: _onGradient,
+                                  ),
+                                ),
+                              )
+                            : icon != null
+                            ? Padding(
+                                key: ValueKey(icon),
+                                padding: const EdgeInsets.only(right: 8),
+                                child: Icon(icon, size: 19, color: _onGradient),
+                              )
+                            : const SizedBox.shrink(key: ValueKey('none')),
+                      ),
+                      Flexible(
+                        child: Text(
+                          label.toUpperCase(),
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.button.copyWith(
+                            color: _onGradient,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -102,41 +153,57 @@ class GhostButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = danger ? const Color(0xFFFF8FA0) : AppColors.text;
-    final shape = BorderRadius.circular(AppRadius.field);
+    final fg = danger ? const Color(0xFFF87171) : AppColors.text;
+    final shape = BorderRadius.circular(AppRadius.button);
 
-    return Container(
-      width: expand ? double.infinity : null,
-      height: 50,
-      decoration: BoxDecoration(
-        color: danger ? const Color(0x0FFF3B5C) : const Color(0x0AFFFFFF),
-        borderRadius: shape,
-        border: Border.all(color: danger ? const Color(0x59FF3B5C) : AppColors.border2),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
+    return Pressable(
+      enabled: onPressed != null,
+      child: Container(
+        width: expand ? double.infinity : null,
+        height: 52,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: danger
+                ? const [Color(0x1AEF4444), Color(0x0AEF4444)]
+                : const [Color(0x12FFFFFF), Color(0x06FFFFFF)],
+          ),
           borderRadius: shape,
-          onTap: onPressed,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            child: Row(
-              mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (icon != null) ...[
-                  Icon(icon, size: 18, color: fg),
-                  const SizedBox(width: 8),
-                ],
-                Text(
-                  label,
-                  style: AppText.button.copyWith(
-                    color: fg,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0,
+          border: Border.all(
+            color: danger ? const Color(0x59EF4444) : AppColors.border2,
+          ),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: shape,
+            onTap: onPressed == null
+                ? null
+                : () {
+                    tapFeedback();
+                    onPressed!();
+                  },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Row(
+                mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 18, color: fg),
+                    const SizedBox(width: 8),
+                  ],
+                  Text(
+                    label,
+                    style: AppText.button.copyWith(
+                      color: fg,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

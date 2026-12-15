@@ -10,7 +10,8 @@ InputDecoration glassInputDecoration({
   Widget? suffix,
   String? label,
 }) {
-  OutlineInputBorder border(Color color, [double width = 1]) => OutlineInputBorder(
+  OutlineInputBorder border(Color color, [double width = 1]) =>
+      OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.field),
         borderSide: BorderSide(color: color, width: width),
       );
@@ -21,16 +22,21 @@ InputDecoration glassInputDecoration({
     labelStyle: AppText.itemSub.copyWith(color: AppColors.text2),
     floatingLabelStyle: AppText.itemSub.copyWith(color: AppColors.cyan),
     hintStyle: AppText.mono.copyWith(color: AppColors.text3, fontSize: 13),
-    prefixIcon: icon == null ? null : Icon(icon, color: AppColors.cyan, size: 19),
+    prefixIcon: icon == null
+        ? null
+        : Icon(icon, color: AppColors.cyan, size: 19),
     suffixIcon: suffix,
     filled: true,
-    fillColor: const Color(0x59000814),
+    fillColor: const Color(0x59000000),
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-    errorStyle: AppText.itemSub.copyWith(color: const Color(0xFFFF8FA0), fontSize: 11.5),
+    errorStyle: AppText.itemSub.copyWith(
+      color: const Color(0xFFF87171),
+      fontSize: 11.5,
+    ),
     errorMaxLines: 2,
-    enabledBorder: border(const Color(0x3300E5FF)),
-    focusedBorder: border(const Color(0x8000E5FF), 1.4),
-    errorBorder: border(const Color(0x99FF3B5C)),
+    enabledBorder: border(const Color(0x333B82F6)),
+    focusedBorder: border(const Color(0x803B82F6), 1.4),
+    errorBorder: border(const Color(0x99EF4444)),
     focusedErrorBorder: border(AppColors.red, 1.4),
   );
 }
@@ -83,7 +89,12 @@ class GlassInput extends StatelessWidget {
       autofillHints: autofillHints,
       cursorColor: AppColors.cyan,
       style: style,
-      decoration: glassInputDecoration(hint: hint, icon: icon, suffix: suffix, label: label),
+      decoration: glassInputDecoration(
+        hint: hint,
+        icon: icon,
+        suffix: suffix,
+        label: label,
+      ),
     );
   }
 }

@@ -48,7 +48,9 @@ class GradientProgressBar extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: AppColors.progressGradient,
           borderRadius: BorderRadius.circular(99),
-          boxShadow: const [BoxShadow(color: Color(0x5900E5FF), blurRadius: 10)],
+          boxShadow: const [
+            BoxShadow(color: Color(0x593B82F6), blurRadius: 10),
+          ],
         ),
       ),
     );
@@ -79,7 +81,10 @@ class ScoreRing extends StatelessWidget {
               children: [
                 Text(
                   '${(v * 100).round()}',
-                  style: AppText.heading2.copyWith(fontSize: 27, fontWeight: FontWeight.w900),
+                  style: AppText.heading2.copyWith(
+                    fontSize: 27,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
                 Text('/100', style: AppText.itemSub.copyWith(fontSize: 10)),
               ],
@@ -107,7 +112,7 @@ class _RingPainter extends CustomPainter {
       rect.center,
       size.width / 2,
       Paint()
-        ..color = const Color(0x1F00E5FF)
+        ..color = const Color(0x1F3B82F6)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16),
     );
 
@@ -130,13 +135,19 @@ class _RingPainter extends CustomPainter {
       ..strokeWidth = stroke
       ..color = AppColors.violet.withValues(alpha: 0.7);
     if (progress > 0 && progress < 0.96) {
-      canvas.drawArc(arcRect, start + math.pi * 2 * progress, math.pi * 2 * 0.04, false, tail);
+      canvas.drawArc(
+        arcRect,
+        start + math.pi * 2 * progress,
+        math.pi * 2 * 0.04,
+        false,
+        tail,
+      );
     }
 
     canvas.drawCircle(
       rect.center,
       size.width / 2 - stroke - 0.5,
-      Paint()..color = const Color(0xFF0D1829),
+      Paint()..color = const Color(0xFF1B1F27),
     );
   }
 
@@ -180,7 +191,7 @@ class _LinePainter extends CustomPainter {
       ..lineTo(0, size.height)
       ..close();
 
-    canvas.drawPath(fill, Paint()..color = const Color(0x1200E5FF));
+    canvas.drawPath(fill, Paint()..color = const Color(0x123B82F6));
     canvas.drawPath(
       line,
       Paint()

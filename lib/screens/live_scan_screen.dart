@@ -25,7 +25,11 @@ class LiveScanScreen extends StatefulWidget {
   /// Titles of the enabled modules (see SampleData.modules).
   final Set<String> modules;
 
-  const LiveScanScreen({super.key, required this.target, required this.modules});
+  const LiveScanScreen({
+    super.key,
+    required this.target,
+    required this.modules,
+  });
 
   @override
   State<LiveScanScreen> createState() => _LiveScanScreenState();
@@ -39,8 +43,9 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
 
   bool get _complete => _progress >= 1;
 
-  late final List<ScanStep> _steps =
-      SampleData.scanSteps.where((s) => widget.modules.contains(s.module)).toList();
+  late final List<ScanStep> _steps = SampleData.scanSteps
+      .where((s) => widget.modules.contains(s.module))
+      .toList();
 
   @override
   void initState() {
@@ -58,7 +63,8 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
   void _saveResult() {
     final now = DateTime.now();
     final hour = now.hour % 12 == 0 ? 12 : now.hour % 12;
-    final time = '$hour:${now.minute.toString().padLeft(2, '0')} ${now.hour < 12 ? 'AM' : 'PM'}';
+    final time =
+        '$hour:${now.minute.toString().padLeft(2, '0')} ${now.hour < 12 ? 'AM' : 'PM'}';
     _saved = Assessment(
       id: _assessmentId,
       domain: widget.target,
@@ -69,7 +75,10 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
       badgeSeverity: Severity.high,
     );
     AppStore.addAssessment(_saved!);
-    showPrototypeMessage(context, 'Assessment $_assessmentId saved to history.');
+    showPrototypeMessage(
+      context,
+      'Assessment $_assessmentId saved to history.',
+    );
   }
 
   @override
@@ -83,7 +92,9 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
     messenger.showSnackBar(
-      const SnackBar(content: Text('Assessment stopped. No further requests sent.')),
+      const SnackBar(
+        content: Text('Assessment stopped. No further requests sent.'),
+      ),
     );
   }
 
@@ -97,7 +108,11 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
   Widget build(BuildContext context) {
     final steps = _steps;
     final log = SampleData.scanLog
-        .where((e) => e.at <= _progress && (e.module == null || widget.modules.contains(e.module)))
+        .where(
+          (e) =>
+              e.at <= _progress &&
+              (e.module == null || widget.modules.contains(e.module)),
+        )
         .toList();
 
     return ScreenBody(
@@ -121,7 +136,10 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
             Expanded(
               child: Text(
                 'ASSESSMENT PROGRESS',
-                style: AppText.eyebrow.copyWith(color: AppColors.text2, letterSpacing: 1),
+                style: AppText.eyebrow.copyWith(
+                  color: AppColors.text2,
+                  letterSpacing: 1,
+                ),
               ),
             ),
             MonoText(
@@ -137,7 +155,10 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
 
         // Steps
         for (var i = 0; i < steps.length; i++) ...[
-          _StepRow(step: steps[i], status: steps[i].statusAt(_progress, i, steps.length)),
+          _StepRow(
+            step: steps[i],
+            status: steps[i].statusAt(_progress, i, steps.length),
+          ),
           const SizedBox(height: AppSpacing.sm),
         ],
 
@@ -179,17 +200,17 @@ class _StepRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final (badge, subtitle) = switch (status) {
       StepStatus.done => (
-          const SeverityBadge('✓', severity: Severity.pass),
-          'Completed · ${step.doneTime}',
-        ),
+        const SeverityBadge('✓', severity: Severity.pass),
+        'Completed · ${step.doneTime}',
+      ),
       StepStatus.running => (
-          const SeverityBadge('•••', severity: Severity.low),
-          step.runningText,
-        ),
+        const SeverityBadge('•••', severity: Severity.low),
+        step.runningText,
+      ),
       StepStatus.queued => (
-          const SeverityBadge('—', severity: Severity.neutral),
-          step.queuedText,
-        ),
+        const SeverityBadge('—', severity: Severity.neutral),
+        step.queuedText,
+      ),
     };
 
     return ListItemCard(
@@ -236,14 +257,25 @@ class _LogBox extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: (running && i == entries.length - 1)
-                            ? const Icon(Icons.chevron_right_rounded, size: 14, color: AppColors.cyan)
-                            : const Icon(Icons.check_rounded, size: 14, color: AppColors.mint),
+                            ? const Icon(
+                                Icons.chevron_right_rounded,
+                                size: 14,
+                                color: AppColors.cyan,
+                              )
+                            : const Icon(
+                                Icons.check_rounded,
+                                size: 14,
+                                color: AppColors.mint,
+                              ),
                       ),
                     ),
                     TextSpan(text: entries[i].message),
                   ],
                 ),
-                style: AppText.mono.copyWith(fontSize: 11, color: const Color(0xFF7BBFD6)),
+                style: AppText.mono.copyWith(
+                  fontSize: 11,
+                  color: const Color(0xFF9AA3B2),
+                ),
               ),
             ),
         ],

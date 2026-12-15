@@ -30,8 +30,22 @@ class NewAssessmentScreen extends StatefulWidget {
 
 class _NewAssessmentScreenState extends State<NewAssessmentScreen> {
   final _formKey = GlobalKey<FormState>();
+
+  /// Errors appear on the first submit; after that, fields re-check live
+  /// as the user types, so a fixed field clears its error immediately.
+  AutovalidateMode _autoValidate = AutovalidateMode.disabled;
+
+  bool _validate() {
+    if (_autoValidate != AutovalidateMode.onUserInteraction) {
+      setState(() => _autoValidate = AutovalidateMode.onUserInteraction);
+    }
+    return _formKey.currentState!.validate();
+  }
+
   final _target = TextEditingController();
-  late final List<bool> _enabled = SampleData.modules.map((m) => m.enabledByDefault).toList();
+  late final List<bool> _enabled = SampleData.modules
+      .map((m) => m.enabledByDefault)
+      .toList();
 
   @override
   void dispose() {
@@ -42,9 +56,12 @@ class _NewAssessmentScreenState extends State<NewAssessmentScreen> {
   void _begin() {
     FocusScope.of(context).unfocus();
 
-    final formOk = _formKey.currentState!.validate();
+    final formOk = _validate();
     if (!formOk) {
-      showPrototypeMessage(context, 'Please fix the highlighted fields before starting.');
+      showPrototypeMessage(
+        context,
+        'Please fix the highlighted fields before starting.',
+      );
       return;
     }
     if (!_enabled.contains(true)) {
@@ -76,7 +93,10 @@ class _NewAssessmentScreenState extends State<NewAssessmentScreen> {
       children: [
         ScreenHeader(
           showBack: widget.showBack,
-          leading: const Align(alignment: Alignment.centerLeft, child: BrandLogo()),
+          leading: const Align(
+            alignment: Alignment.centerLeft,
+            child: BrandLogo(),
+          ),
           trailing: const SeverityBadge('New scan', severity: Severity.info),
         ),
         const Eyebrow('Assessment configuration'),
@@ -86,6 +106,7 @@ class _NewAssessmentScreenState extends State<NewAssessmentScreen> {
 
         Form(
           key: _formKey,
+          autovalidateMode: _autoValidate,
           child: Column(
             children: [
               GlassCard(
@@ -120,7 +141,9 @@ class _NewAssessmentScreenState extends State<NewAssessmentScreen> {
                     ? null
                     : 'You must confirm authorization before scanning',
                 builder: (field) => GlassCard(
-                  borderColor: field.hasError ? const Color(0x99FF3B5C) : const Color(0x2E00E5FF),
+                  borderColor: field.hasError
+                      ? const Color(0x99EF4444)
+                      : const Color(0x2E3B82F6),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -134,12 +157,18 @@ class _NewAssessmentScreenState extends State<NewAssessmentScreen> {
                         const SizedBox(height: 8),
                         Row(
                           children: [
-                            const Icon(Icons.error_outline, size: 16, color: Color(0xFFFF8FA0)),
+                            const Icon(
+                              Icons.error_outline,
+                              size: 16,
+                              color: Color(0xFFF87171),
+                            ),
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
                                 field.errorText!,
-                                style: AppText.itemSub.copyWith(color: const Color(0xFFFF8FA0)),
+                                style: AppText.itemSub.copyWith(
+                                  color: const Color(0xFFF87171),
+                                ),
                               ),
                             ),
                           ],
@@ -181,7 +210,10 @@ class _NewAssessmentScreenState extends State<NewAssessmentScreen> {
           onPressed: _begin,
         ),
         const SizedBox(height: AppSpacing.md),
-        const Eyebrow('Request caps · Stop control · Audit log', align: TextAlign.center),
+        const Eyebrow(
+          'Request caps · Stop control · Audit log',
+          align: TextAlign.center,
+        ),
       ],
     );
   }
