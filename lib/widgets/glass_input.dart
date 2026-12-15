@@ -1,0 +1,89 @@
+import 'package:flutter/material.dart';
+
+import '../theme/app_theme.dart';
+
+/// Shared decoration for every text field and dropdown, so all form inputs
+/// look the same: dark fill, cyan icon, rounded border, red error state.
+InputDecoration glassInputDecoration({
+  required String hint,
+  IconData? icon,
+  Widget? suffix,
+  String? label,
+}) {
+  OutlineInputBorder border(Color color, [double width = 1]) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppRadius.field),
+        borderSide: BorderSide(color: color, width: width),
+      );
+
+  return InputDecoration(
+    hintText: hint,
+    labelText: label,
+    labelStyle: AppText.itemSub.copyWith(color: AppColors.text2),
+    floatingLabelStyle: AppText.itemSub.copyWith(color: AppColors.cyan),
+    hintStyle: AppText.mono.copyWith(color: AppColors.text3, fontSize: 13),
+    prefixIcon: icon == null ? null : Icon(icon, color: AppColors.cyan, size: 19),
+    suffixIcon: suffix,
+    filled: true,
+    fillColor: const Color(0x59000814),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+    errorStyle: AppText.itemSub.copyWith(color: const Color(0xFFFF8FA0), fontSize: 11.5),
+    errorMaxLines: 2,
+    enabledBorder: border(const Color(0x3300E5FF)),
+    focusedBorder: border(const Color(0x8000E5FF), 1.4),
+    errorBorder: border(const Color(0x99FF3B5C)),
+    focusedErrorBorder: border(AppColors.red, 1.4),
+  );
+}
+
+/// Dark text field with a cyan icon and monospace input text.
+/// Works inside a [Form]: pass a [validator] and the error shows under it.
+class GlassInput extends StatelessWidget {
+  final String hint;
+  final IconData icon;
+  final String? label;
+  final TextEditingController? controller;
+  final ValueChanged<String>? onChanged;
+  final FormFieldValidator<String>? validator;
+  final TextInputType keyboardType;
+  final TextInputAction? textInputAction;
+  final bool obscureText;
+  final Widget? suffix;
+  final bool mono;
+  final Iterable<String>? autofillHints;
+
+  const GlassInput({
+    super.key,
+    required this.hint,
+    required this.icon,
+    this.label,
+    this.controller,
+    this.onChanged,
+    this.validator,
+    this.keyboardType = TextInputType.text,
+    this.textInputAction,
+    this.obscureText = false,
+    this.suffix,
+    this.mono = true,
+    this.autofillHints,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final style = mono
+        ? AppText.mono.copyWith(color: AppColors.text, fontSize: 13)
+        : AppText.itemTitle.copyWith(fontWeight: FontWeight.w500, fontSize: 14);
+
+    return TextFormField(
+      controller: controller,
+      onChanged: onChanged,
+      validator: validator,
+      keyboardType: keyboardType,
+      textInputAction: textInputAction,
+      obscureText: obscureText,
+      autofillHints: autofillHints,
+      cursorColor: AppColors.cyan,
+      style: style,
+      decoration: glassInputDecoration(hint: hint, icon: icon, suffix: suffix, label: label),
+    );
+  }
+}

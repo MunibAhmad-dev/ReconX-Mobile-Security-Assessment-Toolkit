@@ -1,0 +1,60 @@
+import 'package:flutter/material.dart';
+
+import '../theme/app_theme.dart';
+
+/// Segmented tab selector (e.g. Recon / Headers / Rate / Tech).
+class PillTabs extends StatelessWidget {
+  final List<String> tabs;
+  final int selected;
+  final ValueChanged<int> onChanged;
+
+  const PillTabs({
+    super.key,
+    required this.tabs,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0x33000000),
+        borderRadius: BorderRadius.circular(AppRadius.field),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < tabs.length; i++)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(11),
+                    gradient: i == selected
+                        ? const LinearGradient(
+                            colors: [Color(0x2E00E5FF), Color(0x2E9B6DFF)],
+                          )
+                        : null,
+                  ),
+                  child: Text(
+                    tabs[i].toUpperCase(),
+                    textAlign: TextAlign.center,
+                    style: AppText.badge.copyWith(
+                      fontSize: 10.5,
+                      color: i == selected ? AppColors.cyan : AppColors.text3,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
