@@ -17,10 +17,14 @@ class ScreenBody extends StatefulWidget {
   final List<Widget> children;
   final bool standalone;
 
+  /// Enables pull-to-refresh.
+  final RefreshCallback? onRefresh;
+
   const ScreenBody({
     super.key,
     required this.children,
     this.standalone = false,
+    this.onRefresh,
   });
 
   @override
@@ -53,21 +57,27 @@ class _ScreenBodyState extends State<ScreenBody> {
 
   @override
   Widget build(BuildContext context) {
-    final list = SafeArea(
-      bottom: widget.standalone,
-      child: ListView(
-        physics: const BouncingScrollPhysics(
-          parent: AlwaysScrollableScrollPhysics(),
-        ),
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.screen,
-          AppSpacing.md,
-          AppSpacing.screen,
-          widget.standalone ? AppSpacing.xxl : AppSpacing.navClearance,
-        ),
-        children: _animated(),
+    Widget content = ListView(
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
       ),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.screen,
+        AppSpacing.md,
+        AppSpacing.screen,
+        widget.standalone ? AppSpacing.xxl : AppSpacing.navClearance,
+      ),
+      children: _animated(),
     );
+    if (widget.onRefresh != null) {
+      content = RefreshIndicator(
+        onRefresh: widget.onRefresh!,
+        color: AppColors.cyan,
+        backgroundColor: AppColors.surface2,
+        child: content,
+      );
+    }
+    final list = SafeArea(bottom: widget.standalone, child: content);
 
     if (!widget.standalone) return list;
     return Scaffold(body: AppBackground(child: list));

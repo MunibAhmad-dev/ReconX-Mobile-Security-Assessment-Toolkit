@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../data/sample_data.dart';
+import '../data/models.dart';
 import '../theme/app_theme.dart';
 
 /// Colour for each severity level — used by badges and the severity grid.

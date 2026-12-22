@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../data/app_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_background.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
 import '../widgets/progress.dart';
 import '../widgets/radar.dart';
+import 'main_shell.dart';
 import 'onboarding_screen.dart';
+import 'sign_in_screen.dart';
 
 /// 01 · Splash / Launch — a short choreographed intro:
 /// the radar powers up, the wordmark rises with a light sweep, the tagline
@@ -50,13 +53,21 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void initState() {
     super.initState();
-    _c.forward().whenComplete(_openOnboarding);
+    // Continue the saved session while the intro plays.
+    final start = AppStore.start();
+    _c.forward().whenComplete(() async => _open(await start));
   }
 
-  void _openOnboarding() {
+  void _open(StartScreen next) {
     if (!mounted) return;
     // pushReplacement: the user should not go "back" to the splash screen.
-    Navigator.of(context).pushReplacement(FadeRoute(const OnboardingScreen()));
+    Navigator.of(context).pushReplacement(
+      FadeRoute(switch (next) {
+        StartScreen.onboarding => const OnboardingScreen(),
+        StartScreen.signIn => const SignInScreen(),
+        StartScreen.home => const MainShell(),
+      }),
+    );
   }
 
   @override

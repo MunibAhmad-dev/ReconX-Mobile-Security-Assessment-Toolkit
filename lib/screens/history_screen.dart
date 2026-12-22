@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
-import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
 import '../widgets/buttons.dart';
 import '../widgets/common.dart';
@@ -9,11 +8,12 @@ import '../widgets/empty_state.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/glass_input.dart';
 import '../widgets/list_item_card.dart';
+import '../widgets/load_state.dart';
 import '../widgets/screen_body.dart';
 import '../widgets/severity_badge.dart';
 import 'compare_screen.dart';
 import 'new_assessment_screen.dart';
-import 'results_screen.dart';
+import 'open_assessment.dart';
 
 /// 08 · History — searchable assessment timeline with empty states.
 class HistoryScreen extends StatefulWidget {
@@ -57,18 +57,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<List<Assessment>>(
-      valueListenable: AppStore.assessments,
-      builder: (context, all, _) {
+    return AssessmentsBuilder(
+      builder: (context, all, notice, ready) {
         final q = _query.toLowerCase();
         final items = all
             .where(
-              (a) => a.domain.contains(q) || a.id.toLowerCase().contains(q),
+              (a) => a.domain.contains(q) || a.number.toLowerCase().contains(q),
             )
             .toList();
 
         return ScreenBody(
           standalone: widget.showBack,
+          onRefresh: AppStore.refresh,
           children: [
             ScreenHeader(
               showBack: widget.showBack,
@@ -77,7 +77,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
               trailing: const IconBox(icon: Icons.history, small: true),
             ),
 
-            if (all.isEmpty)
+            if (notice != null) ...[
+              notice,
+              const SizedBox(height: AppSpacing.md),
+            ],
+            if (!ready)
+              const SizedBox.shrink()
+            else if (all.isEmpty)
               // Empty list: explain why and offer the next action.
               EmptyState(
                 icon: Icons.history_toggle_off,
@@ -123,16 +129,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ListItemCard(
                   leading: IconBox(label: a.day, small: true),
                   title: a.domain,
-                  subtitle: '${a.when} · Score ${a.score}',
+                  subtitle: '${a.number} · ${a.subtitle}',
                   trailing: SeverityBadge(
                     a.badgeLabel,
                     severity: a.badgeSeverity,
                   ),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => ResultsScreen(assessment: a),
-                    ),
-                  ),
+                  onTap: () => openAssessment(context, a),
                 ),
                 const SizedBox(height: AppSpacing.sm),
               ],

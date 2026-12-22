@@ -1,21 +1,26 @@
 import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
-import '../data/sample_data.dart';
+import '../data/models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/buttons.dart';
 import '../widgets/common.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/list_item_card.dart';
+import '../widgets/module_toggle.dart';
+import '../widgets/load_state.dart';
 import '../widgets/motion.dart';
+import '../widgets/progress.dart';
 import '../widgets/screen_body.dart';
 import '../widgets/severity_badge.dart';
 import '../widgets/stat_card.dart';
 import 'new_assessment_screen.dart';
+import 'notifications_screen.dart';
+import 'open_assessment.dart';
 import 'profile_screen.dart';
-import 'results_screen.dart';
 import 'settings_screen.dart';
+import 'targets_screen.dart';
 
 /// 03 · Home dashboard — workspace overview.
 class HomeScreen extends StatelessWidget {
@@ -32,182 +37,286 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<UserProfile?>(
-      valueListenable: AppStore.user,
-      builder: (context, user, _) => ValueListenableBuilder<List<Assessment>>(
-        valueListenable: AppStore.assessments,
-        builder: (context, items, _) {
-          final u = user ?? SampleData.defaultUser;
-          final recent = items.take(2).toList();
+    return AssessmentsBuilder(
+      builder: (context, items, notice, ready) {
+        final u = AppStore.user.value ?? const UserProfile(name: '', email: '');
+        final board = AppStore.dashboard.value;
+        final recent = items.take(3).toList();
 
-          return ScreenBody(
-            children: [
-              ScreenHeader(
-                leading: const Align(
-                  alignment: Alignment.centerLeft,
-                  child: BrandLogo(),
-                ),
-                trailing: Row(
-                  children: [
-                    IconBox(
-                      label: u.initials,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const ProfileScreen(),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    IconBox(
-                      icon: Icons.settings_outlined,
+        return ScreenBody(
+          onRefresh: AppStore.refresh,
+          children: [
+            ScreenHeader(
+              leading: const Align(
+                alignment: Alignment.centerLeft,
+                child: BrandLogo(),
+              ),
+              trailing: Row(
+                children: [
+                  Badge(
+                    isLabelVisible: board.unread > 0,
+                    label: Text('${board.unread}'),
+                    backgroundColor: AppColors.red,
+                    child: IconBox(
+                      icon: Icons.notifications_none_rounded,
                       small: true,
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => const SettingsScreen(),
+                          builder: (_) => const NotificationsScreen(),
                         ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  IconBox(
+                    small: true,
+                    label: u.initials,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const ProfileScreen()),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  IconBox(
+                    icon: Icons.settings_outlined,
+                    small: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                    ),
+                  ),
+                ],
               ),
-              Eyebrow(_todayLabel()),
-              const SizedBox(height: 6),
-              Text(
-                '${_greeting()},',
-                style: AppText.heading1.copyWith(fontSize: 32),
-              ),
-              ShaderMask(
-                blendMode: BlendMode.srcIn,
-                shaderCallback: (r) =>
-                    AppColors.primaryGradient.createShader(r),
+            ),
+            Eyebrow(_todayLabel()),
+            const SizedBox(height: 6),
+            Text(
+              '${_greeting()},',
+              style: AppText.heading1.copyWith(fontSize: 32),
+            ),
+            ShaderMask(
+              blendMode: BlendMode.srcIn,
+              shaderCallback: (r) => AppColors.primaryGradient.createShader(r),
+              // Room for letters such as p and g, which the mask would cut off.
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 6),
                 child: Text(
                   '${u.firstName}.',
                   style: AppText.heading1.copyWith(fontSize: 32),
                 ),
               ),
-              const SizedBox(height: AppSpacing.xl),
+            ),
+            const SizedBox(height: AppSpacing.xl - 6),
 
-              // Hero card with a slowly travelling light on its border.
-              GlowBorder(
-                radius: AppRadius.card,
-                child: GlassCard(
-                  hero: true,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
-                        children: [
-                          SeverityBadge(
-                            'Workspace ready',
-                            severity: Severity.pass,
-                          ),
-                          Spacer(),
-                          Icon(
-                            Icons.auto_awesome,
-                            color: AppColors.cyan,
-                            size: 20,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      Text(
-                        'Your next assessment\nstarts here.',
-                        style: AppText.heading2,
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        'Run a controlled security review of an authorized target.',
-                        style: AppText.body,
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      GradientButton(
-                        label: 'Start Recon',
-                        icon: Icons.gps_fixed,
-                        onPressed: () => _startRecon(context),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-
-              // Stats (calculated from the saved assessments)
-              Row(
-                children: [
-                  for (final (i, stat) in _stats(items).indexed) ...[
-                    if (i > 0) const SizedBox(width: AppSpacing.sm),
-                    Expanded(child: StatCard(stat: stat)),
-                  ],
-                ],
-              ),
-
-              SectionHeader(
-                'Recent assessments',
-                trailing: items.isEmpty ? null : 'View all →',
-                onTrailingTap: () => onOpenTab(2),
-              ),
-              if (recent.isEmpty)
-                EmptyState(
-                  icon: Icons.radar,
-                  title: 'No assessments yet',
-                  message:
-                      'Start your first authorized scan to see results here.',
-                  actionLabel: 'Start Recon',
-                  actionIcon: Icons.gps_fixed,
-                  onAction: () => _startRecon(context),
-                ),
-              for (final a in recent) ...[
-                ListItemCard(
-                  leading: const IconBox(icon: Icons.radar, small: true),
-                  title: a.domain,
-                  subtitle: a.when,
-                  trailing: SeverityBadge(
-                    a.badgeLabel,
-                    severity: a.badgeSeverity,
-                  ),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => ResultsScreen(assessment: a),
+            // Hero card with a slowly travelling light on its border.
+            GlowBorder(
+              radius: AppRadius.card,
+              child: GlassCard(
+                hero: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        SeverityBadge(
+                          'Workspace ready',
+                          severity: Severity.pass,
+                        ),
+                        Spacer(),
+                        Icon(
+                          Icons.auto_awesome,
+                          color: AppColors.cyan,
+                          size: 20,
+                        ),
+                      ],
                     ),
-                  ),
+                    const SizedBox(height: AppSpacing.lg),
+                    Text(
+                      'Your next assessment\nstarts here.',
+                      style: AppText.heading2,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      'Run a controlled security review of an authorized target.',
+                      style: AppText.body,
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    GradientButton(
+                      label: 'Start Recon',
+                      icon: Icons.gps_fixed,
+                      onPressed: () => _startRecon(context),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: AppSpacing.sm),
-              ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+
+            if (notice != null) ...[
+              notice,
+              const SizedBox(height: AppSpacing.md),
             ],
-          );
-        },
-      ),
+
+            // Stats (calculated by the server)
+            Row(
+              children: [
+                for (final (i, stat) in _stats(items, board).indexed) ...[
+                  if (i > 0) const SizedBox(width: AppSpacing.sm),
+                  Expanded(child: StatCard(stat: stat)),
+                ],
+              ],
+            ),
+
+            if (board.trend.length > 1) ...[
+              SectionHeader(
+                'Security trend',
+                trailing: 'Last ${board.trend.length} scans',
+              ),
+              GlassCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    MiniLineChart(
+                      points: [
+                        for (final s in board.trend) 0.95 - 0.9 * s / 100,
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Row(
+                      children: [
+                        for (final s in const [
+                          Severity.critical,
+                          Severity.high,
+                          Severity.medium,
+                          Severity.low,
+                        ])
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 7,
+                                  height: 7,
+                                  decoration: BoxDecoration(
+                                    color: severityColor(s),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                Flexible(
+                                  child: Text(
+                                    '${board.open[s] ?? 0} ${s.name}',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppText.itemSub,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            ListItemCard(
+              leading: const IconBox(
+                icon: Icons.verified_user_outlined,
+                small: true,
+              ),
+              title: 'Targets & monitoring',
+              subtitle: 'Verify your websites and check them automatically',
+              trailing: const Chevron(),
+              onTap: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const TargetsScreen())),
+            ),
+
+            SectionHeader(
+              'Recent assessments',
+              trailing: items.isEmpty ? null : 'View all →',
+              onTrailingTap: () => onOpenTab(2),
+            ),
+            if (recent.isEmpty && ready)
+              EmptyState(
+                icon: Icons.radar,
+                title: 'No assessments yet',
+                message:
+                    'Start your first authorized scan to see results here.',
+                actionLabel: 'Start Recon',
+                actionIcon: Icons.gps_fixed,
+                onAction: () => _startRecon(context),
+              ),
+            for (final a in recent) ...[
+              ListItemCard(
+                leading: const IconBox(icon: Icons.radar, small: true),
+                title: a.domain,
+                subtitle: a.subtitle,
+                trailing: SeverityBadge(
+                  a.badgeLabel,
+                  severity: a.badgeSeverity,
+                ),
+                onTap: () => openAssessment(context, a),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+          ],
+        );
+      },
     );
   }
 
-  static List<StatItem> _stats(List<Assessment> items) {
-    final toReview = items
-        .where((a) => a.badgeSeverity != Severity.pass)
-        .length;
-    final best = items.isEmpty
-        ? null
-        : items.map((a) => a.score).reduce((a, b) => a > b ? a : b);
+  static List<StatItem> _stats(List<Assessment> items, Dashboard board) {
+    // Bars: scans per day over the last five days.
+    final now = DateTime.now();
+    final perDay = [
+      for (var back = 4; back >= 0; back--)
+        items.where((a) {
+          final d = a.createdAt.toLocal();
+          final day = DateTime(now.year, now.month, now.day - back);
+          return d.year == day.year && d.month == day.month && d.day == day.day;
+        }).length,
+    ];
+    final busiest = perDay.fold(1, (a, b) => a > b ? a : b);
+    final open = [
+      for (final s in const [
+        Severity.low,
+        Severity.medium,
+        Severity.high,
+        Severity.critical,
+      ])
+        board.open[s] ?? 0,
+    ];
+    final most = open.fold(1, (a, b) => a > b ? a : b);
+    final recent = board.trend.length > 5
+        ? board.trend.sublist(board.trend.length - 5)
+        : board.trend;
+
+    // A small minimum keeps empty bars visible.
+    double bar(num part) => part < 0.08 ? 0.08 : part.toDouble();
     return [
       StatItem(
-        items.length.toString().padLeft(2, '0'),
+        board.scans.toString().padLeft(2, '0'),
         'SCANS',
-        'Saved locally',
+        countLabel(board.targets, 'target'),
         AppColors.mint,
-        const [.35, .55, .45, .7, .9],
+        [for (final n in perDay) bar(n / busiest)],
       ),
       StatItem(
-        toReview.toString().padLeft(2, '0'),
-        'TO REVIEW',
-        toReview == 0 ? 'All clear' : 'Need action',
+        board.openIssues.toString().padLeft(2, '0'),
+        'OPEN ISSUES',
+        board.scans == 0
+            ? 'No data yet'
+            : board.openIssues == 0
+            ? 'All clear'
+            : 'Need action',
         AppColors.amber,
-        const [.6, .8, .5, .7, .6],
+        [for (final n in open) bar(n / most)],
       ),
       StatItem(
-        best?.toString() ?? '—',
-        'BEST SCORE',
+        board.averageScore?.toString() ?? '—',
+        'AVG SCORE',
         'Out of 100',
         AppColors.blue,
-        const [.4, .65, .85, .6, .75],
+        [for (final s in recent) bar(s / 100)],
       ),
     ];
   }

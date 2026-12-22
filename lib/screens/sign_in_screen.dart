@@ -2,18 +2,21 @@ import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
 import '../data/validators.dart';
+import '../services/api_client.dart';
 import '../theme/app_theme.dart';
 import '../widgets/buttons.dart';
 import '../widgets/common.dart';
+import '../widgets/form_dialog.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/glass_input.dart';
+import '../widgets/load_state.dart';
 import '../widgets/screen_body.dart';
 import 'main_shell.dart';
+import 'security_screen.dart';
 
 /// Sign in / create account form.
 ///
-/// Week 13: validates input and signs in locally (AppStore).
-/// Week 14: the same form calls Firebase Authentication.
+/// Validates the input, then calls the Express API through [AppStore].
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
 
@@ -43,6 +46,7 @@ class _SignInScreenState extends State<SignInScreen> {
   bool _createAccount = false;
   bool _hidePassword = true;
   bool _loading = false;
+  ApiException? _error;
 
   @override
   void dispose() {
@@ -57,20 +61,39 @@ class _SignInScreenState extends State<SignInScreen> {
     FocusScope.of(context).unfocus();
     // 1. Validate before doing anything with the data.
     if (!_validate()) {
-      showPrototypeMessage(context, 'Please fix the highlighted fields.');
+      showMessage(context, 'Please fix the highlighted fields.');
       return;
     }
 
-    // 2. Simulate a short network call so the button shows feedback.
-    setState(() => _loading = true);
-    await Future<void>.delayed(const Duration(milliseconds: 900));
+    // 2. Call the server. The button shows a spinner and ignores more taps.
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final email = _email.text.trim();
+      if (_createAccount) {
+        await AppStore.register(_name.text.trim(), email, _password.text);
+      } else {
+        final challenge = await AppStore.signIn(email, _password.text);
+        if (challenge != null && !await _secondFactor(challenge)) {
+          if (mounted) setState(() => _loading = false);
+          return;
+        }
+      }
+    } on ApiException catch (e) {
+      // Wrong password, email already used, no connection, …
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = e;
+        });
+      }
+      return;
+    }
     if (!mounted) return;
 
-    // 3. Update local state and open the app (clearing the back stack).
-    AppStore.signIn(
-      email: _email.text,
-      name: _createAccount ? _name.text : null,
-    );
+    // 3. Open the app and clear the back stack.
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const MainShell()),
@@ -87,9 +110,47 @@ class _SignInScreenState extends State<SignInScreen> {
     );
   }
 
+  /// The password was right; the account also asks for a code.
+  Future<bool> _secondFactor(String challenge) async =>
+      mounted &&
+      await showFormDialog(
+        context,
+        title: 'Two-factor login',
+        text:
+            'Enter the code from your authenticator app, or one of your '
+            'recovery codes.',
+        fields: const [
+          DialogField(
+            'Code',
+            Icons.pin_outlined,
+            Validators.code,
+            autofillHints: [AutofillHints.oneTimeCode],
+          ),
+        ],
+        action: 'Sign in',
+        onSubmit: (v) => AppStore.confirmSignIn(challenge, v[0].trim()),
+      );
+
+  Future<void> _forgotPassword() async {
+    final email = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => PasswordResetScreen(email: _email.text.trim()),
+      ),
+    );
+    if (email == null || !mounted) return;
+    setState(() {
+      _email.text = email;
+      _password.clear();
+      _error = null;
+    });
+  }
+
   void _toggleMode() {
-    setState(() => _createAccount = !_createAccount);
-    _formKey.currentState?.reset();
+    setState(() {
+      _createAccount = !_createAccount;
+      _autoValidate = AutovalidateMode.disabled;
+      _error = null;
+    });
   }
 
   @override
@@ -193,6 +254,15 @@ class _SignInScreenState extends State<SignInScreen> {
                       },
                     ),
                   ],
+                  if (_error != null) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    ErrorNote(
+                      _error!.message,
+                      icon: _error!.isOffline
+                          ? Icons.cloud_off_rounded
+                          : Icons.error_outline,
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.lg),
                   GradientButton(
                     label: _createAccount ? 'Create account' : 'Sign in',
@@ -200,6 +270,11 @@ class _SignInScreenState extends State<SignInScreen> {
                     loading: _loading,
                     onPressed: _submit,
                   ),
+                  if (!_createAccount)
+                    TextButton(
+                      onPressed: _loading ? null : _forgotPassword,
+                      child: const Text('Forgot password?'),
+                    ),
                 ],
               ),
             ),
@@ -231,7 +306,7 @@ class _SignInScreenState extends State<SignInScreen> {
         ),
         const SizedBox(height: AppSpacing.sm),
         const Eyebrow(
-          'Local demo · Firebase Auth in Week 14',
+          'Passwords are hashed · Tokens are encrypted',
           align: TextAlign.center,
         ),
       ],
@@ -265,7 +340,8 @@ Future<void> confirmAndSignOut(BuildContext context) async {
   );
   if (ok != true || !context.mounted) return;
 
-  AppStore.signOut();
+  await AppStore.signOut();
+  if (!context.mounted) return;
   final messenger = ScaffoldMessenger.of(context);
   Navigator.of(context).pushAndRemoveUntil(
     MaterialPageRoute(builder: (_) => const SignInScreen()),

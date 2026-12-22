@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../data/sample_data.dart';
+import '../data/app_content.dart';
+import '../data/app_store.dart';
+import '../data/models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_background.dart';
 import '../widgets/buttons.dart';
@@ -42,6 +44,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   );
 
   void _continue() {
+    AppStore.savePreference('onboarded', true);
     Navigator.of(
       context,
     ).pushReplacement(MaterialPageRoute(builder: (_) => const SignInScreen()));
@@ -200,7 +203,7 @@ class _FeaturesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const features = SampleData.onboardingFeatures;
+    const features = AppContent.onboardingFeatures;
     const accents = [AppColors.cyan, AppColors.violet, AppColors.mint];
 
     return _OnboardingPage(
@@ -253,7 +256,7 @@ class _FeaturesPage extends StatelessWidget {
                           style: AppText.heading3,
                         ),
                         const SizedBox(height: 3),
-                        Text(features[i].subtitle, style: AppText.body),
+                        Text(features[i].body, style: AppText.body),
                       ],
                     ),
                   ),

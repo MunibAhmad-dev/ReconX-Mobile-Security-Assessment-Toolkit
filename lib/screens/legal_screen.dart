@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../data/sample_data.dart';
+import '../data/app_content.dart';
 import '../theme/app_theme.dart';
 import '../widgets/buttons.dart';
 import '../widgets/common.dart';
@@ -26,7 +26,7 @@ class LegalScreen extends StatelessWidget {
           style: AppText.body,
         ),
         const SizedBox(height: AppSpacing.lg),
-        for (final s in SampleData.legalSections) ...[
+        for (final s in AppContent.legalSections) ...[
           GlassCard(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,

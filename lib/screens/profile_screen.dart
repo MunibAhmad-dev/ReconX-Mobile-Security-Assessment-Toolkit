@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
-import '../data/sample_data.dart';
+import '../data/models.dart';
 import '../data/validators.dart';
+import '../services/api_client.dart';
 import '../theme/app_theme.dart';
 import '../widgets/buttons.dart';
 import '../widgets/common.dart';
@@ -34,7 +35,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   late final UserProfile _initial =
-      AppStore.user.value ?? SampleData.defaultUser;
+      AppStore.user.value ?? const UserProfile(name: '', email: '');
   late final _name = TextEditingController(text: _initial.name);
   late final _email = TextEditingController(text: _initial.email);
   late final _org = TextEditingController(text: _initial.organization);
@@ -51,22 +52,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _save() async {
     FocusScope.of(context).unfocus();
     if (!_validate()) {
-      showPrototypeMessage(context, 'Please fix the highlighted fields.');
+      showMessage(context, 'Please fix the highlighted fields.');
       return;
     }
     setState(() => _saving = true);
-    await Future<void>.delayed(const Duration(milliseconds: 600));
+    String message = 'Profile saved.';
+    try {
+      await AppStore.updateProfile(
+        UserProfile(
+          name: _name.text.trim(),
+          email: _email.text.trim(),
+          organization: _org.text.trim(),
+        ),
+      );
+    } on ApiException catch (e) {
+      message = e.message;
+    }
     if (!mounted) return;
-
-    AppStore.updateProfile(
-      UserProfile(
-        name: _name.text.trim(),
-        email: _email.text.trim(),
-        organization: _org.text.trim(),
-      ),
-    );
     setState(() => _saving = false);
-    showPrototypeMessage(context, 'Profile saved.');
+    showMessage(context, message);
   }
 
   @override

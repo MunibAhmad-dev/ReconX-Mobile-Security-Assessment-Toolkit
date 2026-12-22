@@ -1,62 +1,84 @@
 # ReconX — Mobile Security Assessment Toolkit
 
-A Flutter app for running **authorized**, low-impact security assessments of your own web targets. It checks DNS records, HTTP security headers and public technology indicators, and produces a clear report.
+ReconX checks how well a website is protected and explains, in plain language, what to fix. It is a Flutter app with its own Express backend that runs **real, authorized, low-impact** security scans.
 
-> ReconX is built for authorized testing only. Every scan requires the user to confirm they own the target or have written permission.
+> For authorized testing only. Every scan requires the user to confirm permission, and the deeper checks require proof of ownership.
 
 ## Features
 
-- Onboarding with an authorization (consent) gate, plus sign in / create account
-- Dashboard with live stats and recent assessments
-- New assessment form with validated target, consent and module selection
-- Live scan view with animated radar, step progress and event log
-- Results:
-  - risk score
-  - severity filter
-  - Recon / Headers / Rate / Tech tabs
-- Finding detail with evidence, recommendation, fix steps and *Mark as reviewed*
-- Reports list and report view (PDF export UI)
-- History with search, and comparison of two assessments
-- Profile, Settings (haptics, motion, alerts) and a Legal & ethics page
-- Polished dark UI:
-  - graphite + blue palette
-  - shared motion system (entrance, press, page transitions)
-  - empty states and loading feedback everywhere
+- **Seven scan modules:** DNS and email security, TLS certificate, security headers, outdated software and known vulnerabilities, subdomains, exposed files, rate limiting
+- **Live progress** streamed from the server while a scan runs
+- **Score and grade** for the whole site and for each area
+- **Findings** with evidence, an explanation, and fixes that can be copied
+- **PDF report** and a read-only share link that expires after 7 days
+- **Comparison** of two scans: new, fixed and still open
+- **Ownership verification** through DNS or a file, and **daily or weekly monitoring** with notifications
+- Accounts with secure sessions, activity log, profile and account deletion
+- Loading, empty and error states on every screen
 
 ## Run
 
+You need Flutter 3.47+ and Node.js 24+. Use one terminal for each part.
+
 ```bash
-flutter pub get
-flutter run            # Android emulator / device
-flutter run -d chrome  # web
-flutter test           # 9 widget + unit tests
+# 1. The API on http://localhost:4000
+cd backend
+npm install
+npm start
 ```
 
-Requires Flutter 3.47+ / Dart 3.13+.
+```bash
+# 2. The practice website (optional, for demonstrations)
+cd backend
+npm run lab
+```
+
+```bash
+# 3. The app
+flutter pub get
+flutter run
+```
+
+The Android emulator finds the server by itself (`10.0.2.2`). For a real phone, set `HOST=0.0.0.0` in `backend/.env` and start the app with your computer's address:
+
+```bash
+flutter run --dart-define=API_URL=http://192.168.1.20:4000
+```
+
+### Practice website
+
+`npm run lab` starts a small shop with intentional mistakes (`localhost:4100`) and its corrected version (`localhost:4101`). Both run only on your computer. In the app, choose *Insecure shop* or *Fixed shop* below the target field.
+
+## Tests
+
+```bash
+flutter test             # 18 tests
+cd backend && npm test   # 17 tests
+```
 
 ## Project structure
 
 ```
 lib/
-  main.dart               entry point + theme
-  theme/app_theme.dart    colours, spacing, radius, text styles, page transitions
-  data/                   app_store (state), sample_data, validators
-  widgets/                reusable UI (GlassCard, GradientButton, motion.dart, …)
-  screens/                one file per screen
-tool/make_icons.py        regenerates the app / store icons
-store_assets/             Play Store icon (512 × 512)
+  main.dart      start of the app, session-expired handling
+  services/      all backend calls (recon_api, api_client, token_store, app_config)
+  data/          models, shared state (app_store), validators, fixed texts
+  screens/       one file per screen
+  widgets/       reusable UI, including loading and error states
+  theme/         colours, spacing, text styles
+backend/         Express API, scan engine, practice website, tests
+docs/            weekly lab documents
 ```
 
-## Status
+The API is described in [`backend/README.md`](backend/README.md). Weekly progress notes are in [`docs/`](docs/README.md).
 
-- UI complete (Week 13).
-- Backend (Firebase Auth, Firestore, Storage, scan API) is planned for Week 14.
-- The app currently uses local sample data.
+## Before a public release
 
-## Release notes (Play Store)
+- Host the API with HTTPS and set `JWT_SECRET`. Release builds of the app do not allow plain HTTP.
+- Build with the public address: `flutter build appbundle --release --dart-define=API_URL=https://your-server`
+- Create your own upload keystore and `android/key.properties`. Both are git-ignored; never commit them.
 
-- Application id: `edu.uetpeshawar.reconx`, version `1.1.0+2`.
-- Before `flutter build appbundle --release`, create your own upload keystore and `android/key.properties`. Both are git-ignored; never commit them.
+The full list is in [`docs/week14/Week15_Remaining_Tasks.md`](docs/week14/Week15_Remaining_Tasks.md).
 
 ## Team
 

@@ -3,94 +3,100 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
-import '../data/sample_data.dart';
+import '../data/models.dart';
+import '../services/api_client.dart';
 import '../theme/app_theme.dart';
 import '../widgets/buttons.dart';
 import '../widgets/common.dart';
 import '../widgets/list_item_card.dart';
+import '../widgets/load_state.dart';
 import '../widgets/progress.dart';
 import '../widgets/radar.dart';
 import '../widgets/screen_body.dart';
 import '../widgets/severity_badge.dart';
 import 'results_screen.dart';
 
-/// 05 · Live scan progress.
-///
-/// Weeks 12–13: progress is SIMULATED with a timer and sample data —
-/// no network requests are sent. Real scanning arrives in Week 14.
-/// Only the steps for the modules selected on the form are shown.
+/// 05 · Live scan. The scan runs on the server; this screen follows it through
+/// an event stream. Leaving the screen does not stop the scan.
 class LiveScanScreen extends StatefulWidget {
-  final String target;
+  final Assessment assessment;
 
-  /// Titles of the enabled modules (see SampleData.modules).
-  final Set<String> modules;
-
-  const LiveScanScreen({
-    super.key,
-    required this.target,
-    required this.modules,
-  });
+  const LiveScanScreen({super.key, required this.assessment});
 
   @override
   State<LiveScanScreen> createState() => _LiveScanScreenState();
 }
 
 class _LiveScanScreenState extends State<LiveScanScreen> {
-  final String _assessmentId = AppStore.nextAssessmentId();
-  double _progress = 0;
-  Timer? _timer;
-  Assessment? _saved;
-
-  bool get _complete => _progress >= 1;
-
-  late final List<ScanStep> _steps = SampleData.scanSteps
-      .where((s) => widget.modules.contains(s.module))
-      .toList();
+  late Assessment _scan = widget.assessment;
+  ScanProgress _state = const ScanProgress();
+  StreamSubscription<ScanProgress>? _live;
+  String? _error;
+  bool _stopping = false;
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(milliseconds: 90), (t) {
-      setState(() => _progress = (_progress + 0.012).clamp(0, 1));
-      if (_complete) {
-        t.cancel();
-        _saveResult();
-      }
-    });
+    _follow();
   }
 
-  /// Saves the finished assessment to history (Week 14: Firestore write).
-  void _saveResult() {
-    final now = DateTime.now();
-    final hour = now.hour % 12 == 0 ? 12 : now.hour % 12;
-    final time =
-        '$hour:${now.minute.toString().padLeft(2, '0')} ${now.hour < 12 ? 'AM' : 'PM'}';
-    _saved = Assessment(
-      id: _assessmentId,
-      domain: widget.target,
-      day: '${now.day}',
-      when: 'Today · $time',
-      score: 82,
-      badgeLabel: '1 HIGH',
-      badgeSeverity: Severity.high,
+  void _follow() {
+    _live = AppStore.api
+        .watch(_scan.id)
+        .listen(
+          (state) => setState(() => _state = state),
+          onDone: _finish,
+          onError: _fail,
+          cancelOnError: true,
+        );
+  }
+
+  void _fail(Object e) {
+    if (!mounted) return;
+    setState(
+      () => _error = e is ApiException ? e.message : 'Something went wrong.',
     );
-    AppStore.addAssessment(_saved!);
-    showPrototypeMessage(
-      context,
-      'Assessment $_assessmentId saved to history.',
-    );
+  }
+
+  /// The stream ended, so load the final result.
+  Future<void> _finish() async {
+    try {
+      final details = await AppStore.api.details(_scan.id);
+      if (!mounted) return;
+      setState(() {
+        _scan = details.assessment;
+        if (details.progress.steps.isNotEmpty) _state = details.progress;
+      });
+      AppStore.refresh();
+      if (_scan.isComplete) {
+        showMessage(context, 'Assessment ${_scan.number} saved to history.');
+      }
+    } on ApiException catch (e) {
+      _fail(e);
+    }
+  }
+
+  void _retry() {
+    setState(() => _error = null);
+    _live?.cancel();
+    _follow();
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _live?.cancel();
     super.dispose();
   }
 
-  void _stop() {
-    _timer?.cancel();
+  Future<void> _stop() async {
+    setState(() => _stopping = true);
     final messenger = ScaffoldMessenger.of(context);
-    Navigator.of(context).pop();
+    final navigator = Navigator.of(context);
+    final ok = await tryAction(context, () => AppStore.api.stopScan(_scan.id));
+    AppStore.refresh();
+    if (!mounted) return;
+    if (!ok) return setState(() => _stopping = false);
+    navigator.pop();
     messenger.showSnackBar(
       const SnackBar(
         content: Text('Assessment stopped. No further requests sent.'),
@@ -98,39 +104,39 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
     );
   }
 
-  void _openResults() {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => ResultsScreen(assessment: _saved!)),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final steps = _steps;
-    final log = SampleData.scanLog
-        .where(
-          (e) =>
-              e.at <= _progress &&
-              (e.module == null || widget.modules.contains(e.module)),
-        )
-        .toList();
+    final running = _scan.isRunning;
+    final (title, badge) = running
+        ? (
+            'Scanning target',
+            const SeverityBadge('● Live', severity: Severity.live),
+          )
+        : _scan.isComplete
+        ? (
+            'Scan complete',
+            const SeverityBadge('Complete', severity: Severity.pass),
+          )
+        : (
+            'Scan ended',
+            SeverityBadge(_scan.status, severity: Severity.critical),
+          );
 
     return ScreenBody(
       standalone: true,
       children: [
         ScreenHeader(
-          eyebrow: _complete ? 'Finished' : 'In progress',
-          title: _complete ? 'Scan complete' : 'Scanning target',
-          trailing: _complete
-              ? const SeverityBadge('Complete', severity: Severity.pass)
-              : const SeverityBadge('● Live', severity: Severity.live),
+          showBack: true,
+          eyebrow: running ? 'In progress' : 'Finished',
+          title: title,
+          // A new key, so the LIVE pulse stops when the scan ends.
+          trailing: KeyedSubtree(key: ValueKey(title), child: badge),
         ),
-        MonoText('${widget.target} · $_assessmentId', color: AppColors.text3),
+        MonoText('${_scan.domain} · ${_scan.number}', color: AppColors.text3),
         const SizedBox(height: AppSpacing.lg),
         const Center(child: RadarView(size: 180, icon: Icons.radar)),
         const SizedBox(height: AppSpacing.xl),
 
-        // Progress
         Row(
           children: [
             Expanded(
@@ -143,90 +149,114 @@ class _LiveScanScreenState extends State<LiveScanScreen> {
               ),
             ),
             MonoText(
-              '${(_progress * 100).round()}%',
+              '${(_state.progress * 100).round()}%',
               size: 14,
               color: AppColors.cyan,
             ),
           ],
         ),
         const SizedBox(height: 8),
-        GradientProgressBar(value: _progress, animate: false),
+        TweenAnimationBuilder<double>(
+          tween: Tween(end: _state.progress),
+          duration: const Duration(milliseconds: 450),
+          curve: Curves.easeOut,
+          builder: (context, v, _) =>
+              GradientProgressBar(value: v, animate: false),
+        ),
         const SizedBox(height: AppSpacing.xl),
 
-        // Steps
-        for (var i = 0; i < steps.length; i++) ...[
-          _StepRow(
-            step: steps[i],
-            status: steps[i].statusAt(_progress, i, steps.length),
-          ),
+        if (_error != null) ...[
+          ErrorNote(_error!, onRetry: _retry),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        if (!running && !_scan.isComplete) ...[
+          ErrorNote(_scan.error ?? 'The assessment did not finish.'),
+          const SizedBox(height: AppSpacing.md),
+        ],
+
+        for (final step in _state.steps) ...[
+          StepRow(step: step),
           const SizedBox(height: AppSpacing.sm),
         ],
 
-        const SectionHeader('Live activity', trailing: 'Event log'),
-        _LogBox(entries: log, running: !_complete),
-        const SizedBox(height: AppSpacing.lg),
+        if (_state.log.isNotEmpty) ...[
+          const SectionHeader('Live activity', trailing: 'Event log'),
+          LogBox(entries: _state.log, running: running),
+          const SizedBox(height: AppSpacing.lg),
+        ],
 
-        if (_complete) ...[
-          GradientButton(
-            label: 'View results',
-            icon: Icons.arrow_forward_rounded,
-            onPressed: _openResults,
-          ),
-          const SizedBox(height: AppSpacing.sm),
+        if (running)
+          GhostButton(
+            label: _stopping ? 'Stopping…' : 'Stop assessment',
+            icon: Icons.stop_rounded,
+            danger: true,
+            onPressed: _stopping ? null : _stop,
+          )
+        else ...[
+          if (_scan.isComplete) ...[
+            GradientButton(
+              label: 'View results',
+              icon: Icons.arrow_forward_rounded,
+              onPressed: () => Navigator.of(context).pushReplacement(
+                MaterialPageRoute(
+                  builder: (_) => ResultsScreen(assessment: _scan),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
           GhostButton(
             label: 'Back to configuration',
             icon: Icons.arrow_back_rounded,
             onPressed: () => Navigator.of(context).pop(),
           ),
-        ] else
-          GhostButton(
-            label: 'Stop assessment',
-            icon: Icons.stop_rounded,
-            danger: true,
-            onPressed: _stop,
-          ),
+        ],
       ],
     );
   }
 }
 
-class _StepRow extends StatelessWidget {
+/// One scan module with its state and duration.
+class StepRow extends StatelessWidget {
   final ScanStep step;
-  final StepStatus status;
 
-  const _StepRow({required this.step, required this.status});
+  const StepRow({super.key, required this.step});
 
   @override
   Widget build(BuildContext context) {
-    final (badge, subtitle) = switch (status) {
-      StepStatus.done => (
+    final ms = step.milliseconds ?? 0;
+    final time = ms < 1000 ? '$ms ms' : '${(ms / 1000).toStringAsFixed(1)} s';
+    final (badge, subtitle) = switch (step.status) {
+      'done' => (
         const SeverityBadge('✓', severity: Severity.pass),
-        'Completed · ${step.doneTime}',
+        'Completed · $time',
       ),
-      StepStatus.running => (
+      'running' => (
         const SeverityBadge('•••', severity: Severity.low),
-        step.runningText,
+        'Running…',
       ),
-      StepStatus.queued => (
-        const SeverityBadge('—', severity: Severity.neutral),
-        step.queuedText,
+      'failed' => (
+        const SeverityBadge('!', severity: Severity.high),
+        step.note ?? 'Could not be completed',
       ),
+      _ => (const SeverityBadge('—', severity: Severity.neutral), 'Queued'),
     };
 
     return ListItemCard(
       leading: SizedBox(width: 44, child: Center(child: badge)),
       title: step.title,
       subtitle: subtitle,
-      dimmed: status == StepStatus.queued,
+      dimmed: step.status == 'queued',
     );
   }
 }
 
-class _LogBox extends StatelessWidget {
+/// Terminal-style list of what the scanner did.
+class LogBox extends StatelessWidget {
   final List<LogEntry> entries;
   final bool running;
 
-  const _LogBox({required this.entries, required this.running});
+  const LogBox({super.key, required this.entries, this.running = false});
 
   @override
   Widget build(BuildContext context) {
@@ -241,45 +271,45 @@ class _LogBox extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (var i = 0; i < entries.length; i++)
+          for (final (i, e) in entries.indexed)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: '${entries[i].time}  ',
-                      style: const TextStyle(color: AppColors.text3),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  MonoText(_time(e.at), size: 11, color: AppColors.text3),
+                  const SizedBox(width: 8),
+                  // The newest line is still in progress while the scan runs.
+                  _icon(e, running && i == entries.length - 1),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: MonoText(
+                      e.message,
+                      size: 11,
+                      color: e.isError ? AppColors.amber : AppColors.text2,
                     ),
-                    // The newest line is still "in progress" while the scan runs.
-                    WidgetSpan(
-                      alignment: PlaceholderAlignment.middle,
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: (running && i == entries.length - 1)
-                            ? const Icon(
-                                Icons.chevron_right_rounded,
-                                size: 14,
-                                color: AppColors.cyan,
-                              )
-                            : const Icon(
-                                Icons.check_rounded,
-                                size: 14,
-                                color: AppColors.mint,
-                              ),
-                      ),
-                    ),
-                    TextSpan(text: entries[i].message),
-                  ],
-                ),
-                style: AppText.mono.copyWith(
-                  fontSize: 11,
-                  color: const Color(0xFF9AA3B2),
-                ),
+                  ),
+                ],
               ),
             ),
         ],
       ),
     );
+  }
+
+  static Widget _icon(LogEntry e, bool current) => current
+      ? const Icon(Icons.chevron_right_rounded, size: 14, color: AppColors.cyan)
+      : e.isError
+      ? const Icon(
+          Icons.priority_high_rounded,
+          size: 14,
+          color: AppColors.amber,
+        )
+      : const Icon(Icons.check_rounded, size: 14, color: AppColors.mint);
+
+  static String _time(DateTime at) {
+    final t = at.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(t.hour)}:${two(t.minute)}:${two(t.second)}';
   }
 }

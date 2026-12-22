@@ -9,6 +9,7 @@ class Validators {
     r'^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$',
   );
   static final _ipv4 = RegExp(r'^(\d{1,3}\.){3}\d{1,3}$');
+  static final _practice = RegExp(r'^localhost:\d{2,5}$');
 
   static String? required(String? value, String field) {
     if (value == null || value.trim().isEmpty) return '$field is required';
@@ -37,15 +38,24 @@ class Validators {
     return null;
   }
 
+  static String? code(String? value) =>
+      (value ?? '').trim().length < 6 ? 'Enter the code' : null;
+
+  static String? webAddress(String? value) {
+    final uri = Uri.tryParse((value ?? '').trim());
+    if (uri == null || !uri.isScheme('https') && !uri.isScheme('http')) {
+      return 'Enter a full address, e.g. https://example.com/hooks';
+    }
+    return uri.host.isEmpty ? 'Enter a full address' : null;
+  }
+
   /// Turns "https://Example.com/path" into "example.com".
   static String cleanTarget(String raw) {
     var t = raw.trim().toLowerCase();
     t = t.replaceFirst(RegExp(r'^https?://'), '');
     final slash = t.indexOf('/');
     if (slash != -1) t = t.substring(0, slash);
-    final colon = t.indexOf(':');
-    if (colon != -1) t = t.substring(0, colon);
-    return t;
+    return t.replaceFirst(RegExp(r'[?#].*$'), '');
   }
 
   static String? target(String? value) {
@@ -53,7 +63,8 @@ class Validators {
       return 'Enter a target domain or URL';
     }
     final t = cleanTarget(value);
-    if (t == 'localhost' || _ipv4.hasMatch(t) || _domain.hasMatch(t)) {
+    // First check only; the server decides what may really be scanned.
+    if (_practice.hasMatch(t) || _ipv4.hasMatch(t) || _domain.hasMatch(t)) {
       return null;
     }
     return 'Enter a valid domain, e.g. example.com';

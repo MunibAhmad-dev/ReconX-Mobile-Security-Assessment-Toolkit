@@ -391,8 +391,8 @@ class ConsentCheck extends StatelessWidget {
   }
 }
 
-/// Shows a short message for buttons that are UI-only this week.
-void showPrototypeMessage(BuildContext context, String message) {
+/// Shows a short message at the bottom of the screen.
+void showMessage(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message)));

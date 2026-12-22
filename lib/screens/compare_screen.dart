@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
-import '../data/sample_data.dart';
+import '../data/models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/buttons.dart';
 import '../widgets/common.dart';
@@ -9,6 +9,7 @@ import '../widgets/empty_state.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/glass_input.dart';
 import '../widgets/list_item_card.dart';
+import '../widgets/load_state.dart';
 import '../widgets/screen_body.dart';
 import '../widgets/severity_badge.dart';
 
@@ -35,98 +36,117 @@ class _CompareScreenState extends State<CompareScreen> {
     return _formKey.currentState!.validate();
   }
 
-  Assessment? _baseline;
-  Assessment? _latest;
-  (Assessment, Assessment)? _result;
+  // Ids, not objects: the list is replaced whenever it is refreshed.
+  String? _baseline;
+  String? _latest;
+  Comparison? _result;
+  bool _comparing = false;
 
-  void _compare() {
+  Future<void> _compare() async {
     if (!_validate()) return;
-    setState(() => _result = (_baseline!, _latest!));
+    setState(() => _comparing = true);
+    Comparison? result;
+    await tryAction(
+      context,
+      () async => result = await AppStore.api.compare(_baseline!, _latest!),
+    );
+    if (!mounted) return;
+    setState(() {
+      _comparing = false;
+      _result = result;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<List<Assessment>>(
       valueListenable: AppStore.assessments,
-      builder: (context, items, _) => ScreenBody(
-        standalone: true,
-        children: [
-          const ScreenHeader(
-            showBack: true,
-            eyebrow: 'Assessment archive',
-            title: 'Compare',
-          ),
-          if (items.length < 2)
-            EmptyState(
-              icon: Icons.compare_arrows_rounded,
-              title: 'Not enough assessments',
-              message:
-                  'You need at least two saved assessments to compare. '
-                  'Run another scan and come back.',
-              actionLabel: 'Go back',
-              actionIcon: Icons.arrow_back_rounded,
-              onAction: () => Navigator.of(context).pop(),
-            )
-          else ...[
-            Text(
-              'Choose two saved assessments to see which findings are new and which were resolved.',
-              style: AppText.body,
+      builder: (context, all, _) {
+        final items = all.where((a) => a.isComplete).toList();
+        return ScreenBody(
+          standalone: true,
+          children: [
+            const ScreenHeader(
+              showBack: true,
+              eyebrow: 'Assessment archive',
+              title: 'Compare',
             ),
-            const SizedBox(height: AppSpacing.lg),
-            GlassCard(
-              child: Form(
-                key: _formKey,
-                autovalidateMode: _autoValidate,
-                child: Column(
-                  children: [
-                    _picker(
-                      label: 'Baseline (older)',
-                      value: _baseline,
-                      items: items,
-                      onChanged: (a) => setState(() => _baseline = a),
-                      validator: (a) =>
-                          a == null ? 'Choose a baseline assessment' : null,
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    _picker(
-                      label: 'Compare with (newer)',
-                      value: _latest,
-                      items: items,
-                      onChanged: (a) => setState(() => _latest = a),
-                      validator: (a) {
-                        if (a == null) return 'Choose an assessment to compare';
-                        if (a == _baseline) {
-                          return 'Choose two different assessments';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    GradientButton(
-                      label: 'Compare selected',
-                      icon: Icons.compare_arrows_rounded,
-                      onPressed: _compare,
-                    ),
-                  ],
+            if (items.length < 2)
+              EmptyState(
+                icon: Icons.compare_arrows_rounded,
+                title: 'Not enough assessments',
+                message:
+                    'You need at least two saved assessments to compare. '
+                    'Run another scan and come back.',
+                actionLabel: 'Go back',
+                actionIcon: Icons.arrow_back_rounded,
+                onAction: () => Navigator.of(context).pop(),
+              )
+            else ...[
+              Text(
+                'Choose two saved assessments to see which findings are new and which were resolved.',
+                style: AppText.body,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              GlassCard(
+                child: Form(
+                  key: _formKey,
+                  autovalidateMode: _autoValidate,
+                  child: Column(
+                    children: [
+                      _picker(
+                        label: 'Baseline (older)',
+                        value: _baseline,
+                        items: items,
+                        onChanged: (a) => setState(() => _baseline = a),
+                        validator: (a) =>
+                            a == null ? 'Choose a baseline assessment' : null,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      _picker(
+                        label: 'Compare with (newer)',
+                        value: _latest,
+                        items: items,
+                        onChanged: (a) => setState(() => _latest = a),
+                        validator: (a) {
+                          if (a == null) {
+                            return 'Choose an assessment to compare';
+                          }
+                          if (a == _baseline) {
+                            return 'Choose two different assessments';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      GradientButton(
+                        label: 'Compare selected',
+                        icon: Icons.compare_arrows_rounded,
+                        loading: _comparing,
+                        onPressed: _compare,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            if (_result != null) ..._resultSection(_result!.$1, _result!.$2),
+              if (_result != null) ..._resultSection(_result!),
+            ],
           ],
-        ],
-      ),
+        );
+      },
     );
   }
 
   Widget _picker({
     required String label,
-    required Assessment? value,
+    required String? value,
     required List<Assessment> items,
-    required ValueChanged<Assessment?> onChanged,
-    required FormFieldValidator<Assessment> validator,
+    required ValueChanged<String?> onChanged,
+    required FormFieldValidator<String> validator,
   }) {
-    return DropdownButtonFormField<Assessment>(
-      initialValue: value,
+    return DropdownButtonFormField<String>(
+      // A deleted assessment can no longer be selected.
+      initialValue: items.any((a) => a.id == value) ? value : null,
       isExpanded: true,
       dropdownColor: AppColors.surface2,
       borderRadius: BorderRadius.circular(AppRadius.field),
@@ -140,9 +160,9 @@ class _CompareScreenState extends State<CompareScreen> {
       items: [
         for (final a in items)
           DropdownMenuItem(
-            value: a,
+            value: a.id,
             child: Text(
-              '${a.id} · ${a.domain}',
+              '${a.number} · ${a.domain} · ${a.score}',
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -152,11 +172,8 @@ class _CompareScreenState extends State<CompareScreen> {
     );
   }
 
-  List<Widget> _resultSection(Assessment base, Assessment latest) {
-    final before = SampleData.findingsFor(base);
-    final after = SampleData.findingsFor(latest);
-    final introduced = after.where((f) => !before.contains(f)).toList();
-    final resolved = before.where((f) => !after.contains(f)).toList();
+  List<Widget> _resultSection(Comparison c) {
+    final Comparison(:base, :latest, :introduced, :resolved) = c;
     final delta = latest.score - base.score;
 
     return [
@@ -201,12 +218,25 @@ class _CompareScreenState extends State<CompareScreen> {
         )
       else
         for (final f in resolved) _findingRow(f, resolved: true),
+      if (c.unchanged.isNotEmpty) ...[
+        SectionHeader(
+          'Still open',
+          trailing: countLabel(c.unchanged.length, 'item'),
+        ),
+        for (final f in c.unchanged) _findingRow(f),
+      ],
+      if (c.notChecked.isNotEmpty)
+        Text(
+          '${countLabel(c.notChecked.length, 'older finding')} could not be '
+          'compared, because the newer scan did not run the same modules.',
+          style: AppText.body,
+        ),
     ];
   }
 
   Widget _scoreColumn(Assessment a) => Column(
     children: [
-      MonoText(a.id, color: AppColors.text3, size: 11),
+      MonoText(a.number, color: AppColors.text3, size: 11),
       const SizedBox(height: 4),
       Text('${a.score}', style: AppText.heading1),
       Text(a.domain, overflow: TextOverflow.ellipsis, style: AppText.itemSub),
@@ -229,6 +259,6 @@ class _CompareScreenState extends State<CompareScreen> {
   Widget _note(IconData icon, String text) => ListItemCard(
     leading: Icon(icon, color: AppColors.text3),
     title: text,
-    subtitle: 'Based on sample findings',
+    subtitle: 'Based on the checks both scans ran',
   );
 }

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
-import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/list_item_card.dart';
+import '../widgets/load_state.dart';
 import '../widgets/screen_body.dart';
 import '../widgets/severity_badge.dart';
 import 'report_screen.dart';
@@ -20,25 +20,29 @@ class ReportsListScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<List<Assessment>>(
-      valueListenable: AppStore.assessments,
-      builder: (context, items, _) {
-        final total = items.fold(
-          0,
-          (sum, a) => sum + SampleData.findingsFor(a).length,
-        );
+    return AssessmentsBuilder(
+      builder: (context, all, notice, ready) {
+        final items = all.where((a) => a.isComplete).toList();
+        final total = items.fold(0, (sum, a) => sum + a.issues);
         final avg = items.isEmpty
             ? 0
             : (items.fold(0, (sum, a) => sum + a.score) / items.length).round();
 
         return ScreenBody(
+          onRefresh: AppStore.refresh,
           children: [
             const ScreenHeader(
               eyebrow: 'Document center',
               title: 'Reports',
               trailing: IconBox(icon: Icons.description_outlined, small: true),
             ),
-            if (items.isEmpty)
+            if (notice != null) ...[
+              notice,
+              const SizedBox(height: AppSpacing.md),
+            ],
+            if (!ready)
+              const SizedBox.shrink()
+            else if (items.isEmpty)
               EmptyState(
                 icon: Icons.description_outlined,
                 title: 'No reports yet',
@@ -66,15 +70,14 @@ class ReportsListScreen extends StatelessWidget {
                     small: true,
                   ),
                   title: a.domain,
-                  subtitle: '${a.id} · ${a.when} · Score ${a.score}',
+                  subtitle: '${a.number} · ${a.subtitle}',
                   trailing: SeverityBadge(
                     a.badgeLabel,
                     severity: a.badgeSeverity,
                   ),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) =>
-                          ReportScreen(assessment: a, showBack: true),
+                      builder: (_) => ReportScreen(assessment: a),
                     ),
                   ),
                 ),

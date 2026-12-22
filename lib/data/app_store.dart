@@ -1,77 +1,169 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import 'sample_data.dart';
+import '../services/api_client.dart';
+import '../services/app_config.dart';
+import '../services/recon_api.dart';
+import 'models.dart';
 
-/// Simple in-memory app state shared by all screens.
+/// Where the splash screen should go next.
+enum StartScreen { onboarding, signIn, home }
+
+/// App state shared by all screens.
 ///
-/// Each value is a [ValueNotifier]; screens rebuild with
-/// `ValueListenableBuilder` when it changes. Nothing is saved to disk.
-///
-/// Week 14: these methods become Firebase calls (Auth + Firestore). Screens
-/// keep calling the same methods, so the UI code does not need to change.
+/// Each value is a [ValueNotifier]; screens rebuild when it changes. The data
+/// itself lives on the server: methods here call [api] and store the answer.
 class AppStore {
   AppStore._();
 
-  /// Signed-in user, or null when signed out.
+  static ReconApi api = ReconApi(ApiClient(baseUrl: AppConfig.apiUrl));
+
   static final user = ValueNotifier<UserProfile?>(null);
 
-  /// Saved assessments, newest first. Week 14: Firestore read.
-  static final assessments = ValueNotifier<List<Assessment>>(
-    List.of(SampleData.assessments),
-  );
+  /// Saved assessments, newest first.
+  static final assessments = ValueNotifier<List<Assessment>>(const []);
+  static final dashboard = ValueNotifier<Dashboard>(const Dashboard());
 
-  /// "Motion effects" setting — turns the radar animations on/off.
+  /// True until the first load after signing in has finished.
+  static final loading = ValueNotifier<bool>(false);
+
+  /// Message of the last failed load; null when everything is up to date.
+  static final loadError = ValueNotifier<String?>(null);
+
   static final motionEnabled = ValueNotifier<bool>(true);
+  static final hapticsEnabled = ValueNotifier<bool>(true);
 
-  /// IDs of findings the user marked as reviewed.
-  static final reviewedFindings = ValueNotifier<Set<String>>({});
+  // ── Start-up and preferences ───────────────────────────────
+  /// Reads preferences and continues the previous session if there is one.
+  static Future<StartScreen> start() async {
+    final prefs = await SharedPreferences.getInstance();
+    motionEnabled.value = prefs.getBool('motion') ?? true;
+    hapticsEnabled.value = prefs.getBool('haptics') ?? true;
 
-  // ── Auth (Week 14: FirebaseAuth) ───────────────────────────
-  static void signIn({required String email, String? name}) {
-    user.value = UserProfile(
-      name: (name == null || name.trim().isEmpty)
-          ? SampleData.defaultUser.name
-          : name.trim(),
-      email: email.trim(),
-      organization: SampleData.defaultUser.organization,
+    if (await api.client.hasSession) {
+      try {
+        await _enter(await api.restoreSession());
+        return StartScreen.home;
+      } on ApiException catch (e) {
+        // Without a connection, open the app anyway; the screens offer a retry.
+        final cached = prefs.getString('user');
+        if (e.isOffline && cached != null) {
+          user.value = UserProfile.fromJson(jsonDecode(cached));
+          loadError.value = e.message;
+          return StartScreen.home;
+        }
+      }
+    }
+    return prefs.getBool('onboarded') ?? false
+        ? StartScreen.signIn
+        : StartScreen.onboarding;
+  }
+
+  static Future<void> savePreference(String key, bool value) async =>
+      (await SharedPreferences.getInstance()).setBool(key, value);
+
+  static void setMotion(bool on) {
+    motionEnabled.value = on;
+    savePreference('motion', on);
+  }
+
+  static void setHaptics(bool on) {
+    hapticsEnabled.value = on;
+    savePreference('haptics', on);
+  }
+
+  // ── Account ────────────────────────────────────────────────
+  /// Returns a challenge if the account also needs a second factor.
+  static Future<String?> signIn(String email, String password) async {
+    final (profile, challenge) = await api.signIn(email, password);
+    if (profile != null) await _enter(profile);
+    return challenge;
+  }
+
+  static Future<void> confirmSignIn(String challenge, String code) async =>
+      _enter(await api.confirmSignIn(challenge, code));
+
+  static Future<void> register(
+    String name,
+    String email,
+    String password,
+  ) async => _enter(await api.register(name, email, password));
+
+  static Future<void> _enter(UserProfile profile) async {
+    await _setUser(profile);
+    loading.value = true;
+    refresh(); // the home screen shows a loading state meanwhile
+  }
+
+  static Future<void> _setUser(UserProfile profile) async {
+    user.value = profile;
+    (await SharedPreferences.getInstance()).setString(
+      'user',
+      jsonEncode(profile.toJson()),
     );
   }
 
-  static void signOut() => user.value = null;
+  static Future<void> updateProfile(UserProfile profile) async =>
+      _setUser(await api.updateProfile(profile));
 
-  static void updateProfile(UserProfile profile) => user.value = profile;
+  static Future<void> verifyEmail(String code) async =>
+      _setUser(await api.verifyEmail(code));
 
-  // ── Assessments (Week 14: Firestore write / delete) ────────
-  static void addAssessment(Assessment a) =>
-      assessments.value = [a, ...assessments.value];
+  static Future<void> setEmailAlerts(bool on) async =>
+      _setUser(await api.setEmailAlerts(on));
 
-  static void clearHistory() => assessments.value = [];
+  /// Reads the profile again, e.g. after two-factor was changed.
+  static Future<void> reloadUser() async => _setUser(await api.me());
 
-  static String nextAssessmentId() {
-    var max = 248;
-    for (final a in assessments.value) {
-      final n = int.tryParse(a.id.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-      if (n > max) max = n;
-    }
-    return 'RX-${(max + 1).toString().padLeft(4, '0')}';
+  static Future<void> signOut() async {
+    await forgetUser();
+    await api.signOut();
   }
 
-  /// Reviewed state is stored per assessment, so reviewing F-02 in one
-  /// assessment does not mark it in another.
-  static String reviewKey(String assessmentId, String findingId) =>
-      '$assessmentId/$findingId';
-
-  static void toggleReviewed(String key) {
-    final next = Set.of(reviewedFindings.value);
-    next.contains(key) ? next.remove(key) : next.add(key);
-    reviewedFindings.value = next;
+  static Future<void> deleteAccount(String password) async {
+    await api.deleteAccount(password);
+    await forgetUser();
   }
 
-  /// Restores the starting sample state (used by widget tests).
-  static void reset() {
+  /// Removes everything about the account from this device's memory.
+  static Future<void> forgetUser() async {
     user.value = null;
-    assessments.value = List.of(SampleData.assessments);
-    motionEnabled.value = true;
-    reviewedFindings.value = {};
+    assessments.value = const [];
+    dashboard.value = const Dashboard();
+    loading.value = false;
+    loadError.value = null;
+    await (await SharedPreferences.getInstance()).remove('user');
+  }
+
+  // ── Data ───────────────────────────────────────────────────
+  /// Loads the assessments and dashboard again. Never throws: a failure is
+  /// shown through [loadError] and the previous data stays visible.
+  static Future<void> refresh() async {
+    final owner = user.value?.email;
+    try {
+      final (list, board) = await (api.assessments(), api.dashboard()).wait;
+      if (user.value?.email != owner) return; // signed out meanwhile
+      assessments.value = list;
+      dashboard.value = board;
+      loadError.value = null;
+    } on ParallelWaitError catch (e) {
+      final (a, b) = e.errors as (AsyncError?, AsyncError?);
+      final error = (a ?? b)?.error;
+      if (user.value?.email == owner) {
+        loadError.value = error is ApiException
+            ? error.message
+            : 'Something went wrong. Try again.';
+      }
+    } finally {
+      if (user.value?.email == owner) loading.value = false;
+    }
+  }
+
+  static Future<void> clearHistory() async {
+    await api.clearHistory();
+    await refresh();
   }
 }

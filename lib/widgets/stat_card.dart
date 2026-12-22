@@ -1,9 +1,26 @@
 import 'package:flutter/material.dart';
 
-import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
 import 'glass_card.dart';
 import 'motion.dart';
+
+class StatItem {
+  final String value;
+  final String label;
+  final String trend;
+  final Color trendColor;
+
+  /// Bar heights from 0 to 1.
+  final List<double> spark;
+
+  const StatItem(
+    this.value,
+    this.label,
+    this.trend,
+    this.trendColor,
+    this.spark,
+  );
+}
 
 /// Dashboard stat tile: big number, label, trend line and a mini sparkline.
 class StatCard extends StatelessWidget {

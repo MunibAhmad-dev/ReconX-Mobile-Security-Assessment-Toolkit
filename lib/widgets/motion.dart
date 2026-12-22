@@ -131,7 +131,9 @@ class _PressableState extends State<Pressable> {
 }
 
 /// Light haptic tick for taps on primary controls.
-void tapFeedback() => HapticFeedback.selectionClick();
+void tapFeedback() {
+  if (AppStore.hapticsEnabled.value) HapticFeedback.selectionClick();
+}
 
 /// Counts a number up from 0 (e.g. "04" scans, "91" best score).
 /// Text that is not a number is shown as-is.

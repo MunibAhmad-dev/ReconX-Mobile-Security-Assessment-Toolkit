@@ -194,12 +194,15 @@ class GhostButton extends StatelessWidget {
                     Icon(icon, size: 18, color: fg),
                     const SizedBox(width: 8),
                   ],
-                  Text(
-                    label,
-                    style: AppText.button.copyWith(
-                      color: fg,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0,
+                  Flexible(
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: AppText.button.copyWith(
+                        color: fg,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0,
+                      ),
                     ),
                   ),
                 ],

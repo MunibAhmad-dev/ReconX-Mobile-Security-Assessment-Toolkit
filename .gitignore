@@ -51,6 +51,7 @@ app.*.map.json
 # Secrets and signing (never commit these)
 .env
 .env.*
+!.env.example
 *.jks
 *.keystore
 key.properties
