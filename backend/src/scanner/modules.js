@@ -1,8 +1,12 @@
+import { X509Certificate } from 'node:crypto';
 import dns from 'node:dns/promises';
 import tls from 'node:tls';
 import { resolvePublic } from './target.js';
+import { patientDns } from './dns.js';
 import { USER_AGENT } from './http.js';
+import { checkApis } from './apis.js';
 import { inspectPageCode } from './page-code.js';
+import { readPages } from './pages.js';
 import { detectTechnology, softwareFindings } from './technology.js';
 
 /**
@@ -31,7 +35,7 @@ async function countSpfLookups(resolver, domain, seen = new Set()) {
 }
 
 // ── 1. DNS and email security ────────────────────────────────
-async function recon({ target, http, log }) {
+async function recon({ target, http, signal, log }) {
   const findings = [];
   const { all } = await resolvePublic(target.host, target);
   const data = { ip: all.slice(0, 4), records: {}, files: {} };
@@ -39,10 +43,10 @@ async function recon({ target, http, log }) {
 
   if (target.domain) {
     const d = target.domain;
-    const resolver = new dns.Resolver({ timeout: 4000, tries: 2 });
+    const resolver = patientDns({ signal });
     const [mx, ns, txt, dmarcTxt, caa] = await Promise.all([
-      settle(resolver.resolveMx(d)), settle(resolver.resolveNs(d)), settle(resolver.resolveTxt(d)),
-      settle(resolver.resolveTxt(`_dmarc.${d}`)), settle(resolver.resolveCaa(d)),
+      resolver.resolveMx(d), resolver.resolveNs(d), resolver.resolveTxt(d),
+      resolver.resolveTxt(`_dmarc.${d}`), resolver.resolveCaa(d),
     ]);
     if (!ns.length) throw new Error('DNS records could not be read'); // every domain has NS records
     const spf = txt.map((t) => t.join('')).find((t) => /^v=spf1(\s|$)/i.test(t));
@@ -64,15 +68,25 @@ async function recon({ target, http, log }) {
     else if (/\s\+?all\s*$/i.test(spf)) findings.push({ rule: 'spf-weak', evidence: spf });
     if (!dmarc) findings.push({ rule: 'dmarc-missing', severity, evidence: `No TXT record found at _dmarc.${d}.` });
     else if (policy === 'none') findings.push({ rule: 'dmarc-none', evidence: dmarc });
+    else {
+      if (Number(dmarc.match(/;\s*pct=(\d+)/i)?.[1] ?? 100) < 100) findings.push({ rule: 'dmarc-partial', evidence: dmarc });
+      if (/;\s*sp=none/i.test(dmarc)) findings.push({ rule: 'dmarc-subdomains', evidence: dmarc });
+    }
+    if (dmarc && !/;\s*rua=/i.test(dmarc)) findings.push({ rule: 'dmarc-no-reports', evidence: dmarc });
+    const spfRecords = txt.map((t) => t.join('')).filter((t) => /^v=spf1(\s|$)/i.test(t));
+    if (spfRecords.length > 1) findings.push({ rule: 'spf-multiple', evidence: spfRecords.join('\n') });
+    if (/\s[+?~-]?ptr\b/i.test(spf ?? '')) findings.push({ rule: 'spf-ptr', evidence: spf });
+    if (ns.length === 1) findings.push({ rule: 'ns-single', evidence: `The only name server is ${ns[0]}.` });
     if (spf) {
       const lookups = await countSpfLookups(resolver, d);
       if (lookups > 10) findings.push({ rule: 'spf-lookups', evidence: `Reading the record of ${d} needs more than 10 DNS lookups.` });
     }
     if (hosts.length) {
-      const [sts, report] = await Promise.all(['_mta-sts', '_smtp._tls'].map((n) => settle(resolver.resolveTxt(`${n}.${d}`))));
+      const [sts, report] = await Promise.all(['_mta-sts', '_smtp._tls'].map((n) => resolver.resolveTxt(`${n}.${d}`)));
       const has = (records, tag) => records.some((t) => t.join('').startsWith(`v=${tag}`));
       data.records['MTA-STS'] = has(sts, 'STSv1') ? 'Published' : 'Missing';
       data.records['TLS reports'] = has(report, 'TLSRPTv1') ? 'Published' : 'Missing';
+      if (!has(report, 'TLSRPTv1')) findings.push({ rule: 'tlsrpt-missing', evidence: `No TXT record found at _smtp._tls.${d}.` });
       if (!has(sts, 'STSv1')) findings.push({ rule: 'mta-sts-missing', evidence: `No TXT record found at _mta-sts.${d}.` });
     }
     if (!caa.length) findings.push({ rule: 'caa-missing', evidence: `No CAA record found for ${d}.` });
@@ -83,7 +97,12 @@ async function recon({ target, http, log }) {
     for (const path of ['/robots.txt', '/.well-known/security.txt']) {
       const r = await settle(http.get(origin + path), null);
       const text = r && !/^\s*</.test(r.body); // many sites answer 200 with an HTML error page
-      data.files[path.split('/').pop()] = r?.status === 200 && text ? 'Found' : 'Not found';
+      const exists = r?.status === 200 && text;
+      data.files[path.split('/').pop()] = exists ? 'Found' : 'Not found';
+      if (!r || !path.endsWith('security.txt') || !target.domain) continue;
+      const expires = new Date(r.body.match(/^Expires:\s*(.+)$/im)?.[1] ?? NaN);
+      if (!exists) findings.push({ rule: 'securitytxt-missing', evidence: `${path} was not found.` });
+      else if (expires < new Date()) findings.push({ rule: 'securitytxt-expired', evidence: `Expired on ${expires.toDateString()}.` });
     }
     log('Checked robots.txt and security.txt');
   }
@@ -97,7 +116,7 @@ function handshake(address, host, options = {}) {
       host: address, port: 443, servername: /^[\d.]+$/.test(host) ? undefined : host,
       rejectUnauthorized: false, ALPNProtocols: ['h2', 'http/1.1'], ...options,
     });
-    socket.setTimeout(8000, () => socket.destroy(new Error('Timed out')));
+    socket.setTimeout(15_000, () => socket.destroy(new Error('Timed out')));
     socket.once('error', reject);
     socket.once('secureConnect', () => {
       const cert = socket.getPeerCertificate();
@@ -127,7 +146,7 @@ async function tlsModule({ target, http, log }) {
   const findings = [];
   let result;
   try {
-    result = await handshake(address, target.host);
+    result = await handshake(address, target.host).catch(() => handshake(address, target.host)); // once more if it was dropped
   } catch (e) {
     if (e.code === 'ETIMEDOUT' || e.code === 'ECONNREFUSED' || e.message === 'Timed out') {
       log('No HTTPS service on port 443');
@@ -145,11 +164,18 @@ async function tlsModule({ target, http, log }) {
   if (days < 0) findings.push({ rule: 'tls-expired', evidence: `Expired on ${expires.toDateString()}.` });
   else if (days < 15) findings.push({ rule: 'tls-expiring', evidence: `Expires on ${expires.toDateString()} (${count(days, 'day')} left).` });
   if (nameError) {
-    findings.push({ rule: 'tls-untrusted', evidence: `The certificate is not valid for ${target.host}.` });
+    findings.push({ rule: 'tls-name', evidence: `The certificate is not valid for ${target.host}.` });
   } else if (!trusted && reason !== 'CERT_HAS_EXPIRED') {
     findings.push({ rule: 'tls-untrusted', evidence: TRUST_REASONS[reason] ?? `Verification failed (${reason}).` });
   }
   if (cert.modulus && cert.bits < 2048) findings.push({ rule: 'tls-weak-key', evidence: `RSA key of ${cert.bits} bits.` });
+
+  const signature = cert.raw && new X509Certificate(cert.raw).signatureAlgorithm;
+  if (/sha1|md5/i.test(signature ?? '')) findings.push({ rule: 'tls-old-signature', evidence: `Signature: ${signature}.` });
+  if (protocol !== 'TLSv1.3') {
+    findings.push({ rule: 'tls-no-13', evidence: `The best shared version is ${protocol}.` });
+    if (!/^(ECDHE|DHE)-/.test(cipher ?? '')) findings.push({ rule: 'tls-no-forward-secrecy', evidence: `Cipher: ${cipher}.` });
+  }
 
   // Offer only the retired versions; a completed handshake means they are accepted.
   const legacy = await settle(
@@ -159,7 +185,7 @@ async function tlsModule({ target, http, log }) {
   if (legacy) findings.push({ rule: 'tls-legacy', evidence: `The server completed a ${legacy} handshake.` });
 
   // Does plain HTTP lead to HTTPS?
-  let plain = await settle(http.get(`http://${target.host}/`), null);
+  let plain = await settle(http.get(`http://${target.host}/`, { retry: false }), null); // port 80 is often closed
   for (let hop = 0; plain && hop < 3; hop++) {
     const next = plain.status >= 300 && plain.status < 400 && plain.headers.location
       ? new URL(plain.headers.location, plain.url) : null;
@@ -197,7 +223,10 @@ export function inspectHeaders({ url, headers, body, lab = false }) {
     const age = Number(hsts?.match(/max-age="?(\d+)/i)?.[1] ?? 0);
     if (!hsts || !age) fail('Strict-Transport-Security', 'hsts-missing', 'Header not returned');
     else if (age < 15552000) fail('Strict-Transport-Security', 'hsts-short', `max-age is ${Math.round(age / 86400)} days`, hsts, 'weak');
-    else pass('Strict-Transport-Security', `max-age ${Math.round(age / 86400)} days`);
+    else {
+      pass('Strict-Transport-Security', `max-age ${Math.round(age / 86400)} days`);
+      if (!/includeSubDomains/i.test(hsts)) findings.push({ rule: 'hsts-subdomains', evidence: hsts });
+    }
   } else if (!lab) {
     checks.push({ name: 'Strict-Transport-Security', status: 'missing', note: 'Only works over HTTPS' });
   }
@@ -214,6 +243,7 @@ export function inspectHeaders({ url, headers, body, lab = false }) {
       : script.filter((s) => (s === "'unsafe-inline'" && !strict) || s === "'unsafe-eval'" || (!strict && ['*', 'http:', 'https:', 'data:'].includes(s)));
     if (problems.length) fail('Content-Security-Policy', 'csp-weak', `Allows ${problems.join(', ')}`.replace('Allows no', 'Has no'), `script sources: ${script?.join(' ') ?? 'not restricted'}`.slice(0, 400), 'weak');
     else pass('Content-Security-Policy', 'Restricts script sources');
+    if (!directives['base-uri']) findings.push({ rule: 'csp-base', evidence: 'The policy has no base-uri.' });
   }
 
   if (/nosniff/i.test(headers['x-content-type-options'] ?? '')) pass('X-Content-Type-Options', 'nosniff');
@@ -224,10 +254,18 @@ export function inspectHeaders({ url, headers, body, lab = false }) {
   else if (/^\s*(deny|sameorigin)\s*$/i.test(xfo ?? '')) pass('Frame protection', `X-Frame-Options: ${xfo}`);
   else fail('Frame protection', 'frame-missing', 'Any site can embed this page', 'Neither X-Frame-Options nor frame-ancestors restricts framing.');
 
-  if (headers['referrer-policy']) pass('Referrer-Policy', headers['referrer-policy'].slice(0, 80));
+  if (/unsafe-url\s*$/i.test(headers['referrer-policy'] ?? '')) fail('Referrer-Policy', 'referrer-unsafe', 'unsafe-url', headers['referrer-policy'], 'weak');
+  else if (headers['referrer-policy']) pass('Referrer-Policy', headers['referrer-policy'].slice(0, 80));
   else fail('Referrer-Policy', 'referrer-missing', 'Header not returned');
   if (headers['permissions-policy']) pass('Permissions-Policy', 'Set');
   else fail('Permissions-Policy', 'permissions-missing', 'Header not returned');
+
+  if (!headers['cross-origin-opener-policy']) findings.push({ rule: 'coop-missing', evidence: 'Header not returned' });
+  if (/^\s*1/.test(headers['x-xss-protection'] ?? '')) findings.push({ rule: 'xss-filter-old', evidence: `X-XSS-Protection: ${headers['x-xss-protection']}` });
+  const debug = ['x-debug-token', 'x-debug-token-link'].filter((h) => headers[h]);
+  if (debug.length) findings.push({ rule: 'debug-header', evidence: `Returned: ${debug.join(', ')}` });
+  const cache = headers['cache-control'] ?? '';
+  if (headers['set-cookie'] && !/private|no-store|no-cache/i.test(cache) && /\bpublic\b|s-maxage=[1-9]/i.test(cache)) findings.push({ rule: 'cookie-cached', evidence: `Cache-Control: ${cache}` });
 
   const cookies = (headers['set-cookie'] ?? []).map((c) => {
     const [pair, ...attrs] = c.split(';').map((s) => s.trim());
@@ -290,13 +328,18 @@ const CLAIMABLE = /\.(azurewebsites\.net|cloudapp\.net|cloudapp\.azure\.com|traf
 
 /** Hosts whose alias (CNAME) leads to a name that does not exist. Uses DNS only. */
 export async function findDangling(hosts, domain, resolver = new dns.Resolver({ timeout: 3000, tries: 1 })) {
-  const checks = hosts.slice(0, 40).map(async (host) => {
+  const check = async (host) => {
     const [points] = await settle(resolver.resolveCname(host));
     if (!points || points === domain || points.endsWith(`.${domain}`)) return null;
     const gone = await resolver.resolve4(points).then(() => false, (e) => e.code === 'ENOTFOUND');
     return gone ? { host, points } : null;
-  });
-  return (await Promise.all(checks)).filter(Boolean);
+  };
+  const found = [];
+  // In groups, so a domain with hundreds of names does not flood the DNS server.
+  for (let i = 0; i < Math.min(hosts.length, 300); i += 40) {
+    found.push(...await Promise.all(hosts.slice(i, Math.min(i + 40, 300)).map(check)));
+  }
+  return found.filter(Boolean);
 }
 
 async function subdomains({ target, signal, log }) {
@@ -320,7 +363,7 @@ async function subdomains({ target, signal, log }) {
       if (dangling.length) log(`${count(dangling.length, 'host')} point to a service that no longer exists`, 'warning');
       const odd = hosts.filter((h) => NONPROD.test(h.slice(0, -d.length - 1)));
       return {
-        data: { hosts: hosts.slice(0, 100), total: hosts.length, source: name },
+        data: { hosts: hosts.slice(0, 500), total: hosts.length, source: name },
         findings: [
           ...(dangling.length ? [{
             rule: 'subdomain-takeover', severity: dangling.some((x) => CLAIMABLE.test(x.points)) ? 'high' : 'medium',
@@ -356,8 +399,15 @@ async function content({ http, log }) {
   return { data: result.data, findings: result.findings };
 }
 
-// ── 7. Exposed files (verified owners only) ──────────────────
-const EXPOSURE = [
+// ── 7. Every page of the site ────────────────────────────────
+const pages = (ctx) => readPages({ ...ctx, inspectHeaders });
+
+// ── 8. Exposed files (verified owners only) ──────────────────
+const isHtml = (b) => /<html|<!doctype/i.test(b);
+const settings = (b) => /^\s*[A-Z][A-Z0-9_]{2,}\s*=/m.test(b) && !isHtml(b);
+const dump = (b) => /(CREATE TABLE|INSERT INTO|mysqldump|PostgreSQL database dump)/i.test(b);
+const zip = (b) => b.startsWith('PK\x03\x04');
+export const EXPOSURE = [
   { path: '/.env', rule: 'exp-env', match: (b) => /^\s*[A-Z][A-Z0-9_]{2,}\s*=/m.test(b) && !/<html/i.test(b), saw: 'KEY=value lines' },
   { path: '/.git/HEAD', rule: 'exp-git', match: (b) => /^(ref: refs\/|[0-9a-f]{40}\s*$)/.test(b), saw: 'a Git reference' },
   { path: '/backup.sql', rule: 'exp-backup', match: (b) => /(CREATE TABLE|INSERT INTO|mysqldump|PostgreSQL database dump)/i.test(b), saw: 'SQL statements' },
@@ -368,24 +418,59 @@ const EXPOSURE = [
   { path: '/wp-content/debug.log', rule: 'exp-log', match: (b) => /PHP (Warning|Notice|Fatal error|Deprecated)/.test(b), saw: 'PHP error messages' },
   { path: '/.DS_Store', rule: 'exp-listing', match: (b) => b.slice(4, 8) === 'Bud1', saw: 'a macOS folder listing' },
   { path: '/server-status', rule: 'exp-status', match: (b) => /Apache Server Status/i.test(b), saw: 'an Apache status page' },
+  { path: '/server-info', rule: 'exp-status', key: 'info', match: (b) => /Apache Server Information/i.test(b), saw: 'an Apache settings page' },
+  { path: '/.env.local', rule: 'exp-env', key: 'local', match: settings, saw: 'KEY=value lines' },
+  { path: '/.env.production', rule: 'exp-env', key: 'production', match: settings, saw: 'KEY=value lines' },
+  { path: '/.env.backup', rule: 'exp-env', key: 'backup', match: settings, saw: 'KEY=value lines' },
+  { path: '/.git/config', rule: 'exp-git', key: 'config', match: (b) => /^\[core\]/m.test(b), saw: 'Git settings' },
+  { path: '/.svn/wc.db', rule: 'exp-git', key: 'svn', match: (b) => b.startsWith('SQLite format 3'), saw: 'a Subversion database' },
+  { path: '/database.sql', rule: 'exp-backup', key: 'database', match: dump, saw: 'SQL statements' },
+  { path: '/dump.sql', rule: 'exp-backup', key: 'dump', match: dump, saw: 'SQL statements' },
+  { path: '/backup.zip', rule: 'exp-backup', key: 'zip', match: zip, saw: 'a ZIP archive' },
+  { path: '/error_log', rule: 'exp-log', key: 'error-log', match: (b) => /PHP (Warning|Notice|Fatal error|Deprecated)/.test(b), saw: 'PHP error messages' },
+  { path: '/storage/logs/laravel.log', rule: 'exp-log', key: 'laravel', match: (b) => /^\[\d{4}-\d\d-\d\d .*\] \w+\.(ERROR|INFO|DEBUG)/m.test(b), saw: 'Laravel log lines' },
+  { path: '/.aws/credentials', rule: 'exp-key', key: 'aws', match: (b) => /aws_secret_access_key/i.test(b) && !isHtml(b), saw: 'AWS credentials' },
+  { path: '/.ssh/id_rsa', rule: 'exp-key', key: 'ssh', match: (b) => /-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(b), saw: 'a private key' },
+  { path: '/.npmrc', rule: 'exp-key', key: 'npm', match: (b) => /_authToken\s*=/.test(b) && !isHtml(b), saw: 'an npm token' },
+  { path: '/.htpasswd', rule: 'exp-key', key: 'htpasswd', match: (b) => /^[^\s:<]+:(\$apr1\$|\$2[aby]\$|\{SHA\})/m.test(b), saw: 'password hashes' },
+  { path: '/adminer.php', rule: 'exp-tool', key: 'adminer', match: (b) => /<title>[^<]*Adminer/i.test(b), saw: 'the Adminer database tool' },
+  { path: '/_profiler/latest', rule: 'exp-tool', key: 'symfony', match: (b) => /Symfony Profiler/i.test(b), saw: 'the Symfony profiler' },
+  { path: '/elmah.axd', rule: 'exp-tool', key: 'elmah', match: (b) => /Error Log for/i.test(b) && /ELMAH/i.test(b), saw: 'the ELMAH error log' },
 ];
 
-async function exposure({ http, log }) {
+export async function exposure({ http, signal, log }) {
   const origin = new URL((await http.home()).url).origin;
   const findings = [];
   const paths = [];
-  for (const { path, rule, match, saw } of EXPOSURE) {
-    const r = await http.get(origin + path);
+  const reserved = http.budget - http.sent;
+  http.budget += EXPOSURE.length; // its own allowance, so the other modules keep theirs
+  const files = EXPOSURE.filter((f) => http.inScope(new URL(origin + f.path)));
+  let inARow = 0;
+  let reason = '';
+  for (const { path, rule, key, match, saw } of files) {
+    const r = await http.get(origin + path).catch(() => null);
+    signal?.throwIfAborted();
+    if (!r) {
+      log(`${path} → no answer`, 'warning');
+      if (++inARow < 3) continue; // one dropped connection must not end the check
+      reason = 'the server stopped answering';
+      break;
+    }
+    inARow = 0;
+    if (r.status === 429) { reason = 'the server asked us to slow down'; break; }
     const exposed = r.status === 200 && match(r.body);
     paths.push({ path, status: r.status, exposed });
     log(`${path} → ${r.status}${exposed ? ' · exposed' : ''}`);
     // File contents are deliberately not stored: they may contain secrets.
-    if (exposed) findings.push({ rule, key: rule === 'exp-config' ? path : undefined, affected: path, evidence: `${path} answered 200 and contains ${saw}. The contents were not saved.` });
+    if (exposed) findings.push({ rule, key: key ?? (rule === 'exp-config' ? path : undefined), affected: path, evidence: `${path} answered 200 and contains ${saw}. The contents were not saved.` });
   }
-  return { data: { paths }, findings };
+  http.budget = http.sent + reserved;
+  if (!paths.length && files.length) throw new Error(`Nothing could be checked: ${reason || 'the server did not answer'}.`);
+  const problem = paths.length < files.length ? `${paths.length} of ${files.length} files checked${reason ? `: ${reason}` : ''}` : undefined;
+  return { data: { paths }, findings, problem };
 }
 
-// ── 8. Rate limiting (verified owners only) ──────────────────
+// ── 9. Rate limiting (verified owners only) ──────────────────
 async function rate({ http, signal, log }) {
   const { url } = await http.home();
   const samples = [];
@@ -413,6 +498,8 @@ export const MODULES = [
   { id: 'fingerprint', title: 'Technology & known issues', category: 'software', run: fingerprint },
   { id: 'subdomains', title: 'Subdomain discovery', category: 'dns', run: subdomains },
   { id: 'content', title: 'Page code & secrets', category: 'exposure', run: content },
+  { id: 'pages', title: 'All pages', category: 'exposure', run: pages, active: true, inProgram: true },
   { id: 'exposure', title: 'Exposed files', category: 'exposure', run: exposure, active: true },
+  { id: 'apis', title: 'API endpoints', category: 'exposure', run: checkApis, active: true },
   { id: 'rate', title: 'Rate limiting', category: null, run: rate, active: true },
 ];

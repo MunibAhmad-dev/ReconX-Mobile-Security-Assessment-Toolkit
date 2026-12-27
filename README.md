@@ -2,18 +2,22 @@
 
 ReconX checks how well a website is protected and explains, in plain language, what to fix. It is a Flutter app with its own Express backend that runs **real, authorized, low-impact** security scans.
 
-> For authorized testing only. Every scan requires the user to confirm permission, and the deeper checks require proof of ownership.
+> For authorized testing only. Every scan requires the user to confirm permission, and everything beyond the first six modules requires proof of ownership.
 
 ## Features
 
-- **Seven scan modules:** DNS and email security, TLS certificate, security headers, outdated software and known vulnerabilities, subdomains, exposed files, rate limiting
+- **131 checks in ten modules:** DNS and email security, TLS certificate, security headers, outdated software and known vulnerabilities, subdomains, leaked keys in page code, all pages, exposed files, API endpoints, rate limiting
+- **Whole-site coverage:** reads up to 500 pages through links and the sitemap, and calls every documented read-only API endpoint
+- **Live vulnerability data** from OSV, NVD, CISA KEV and EPSS
+- **Bug bounty workspace:** programs with scope rules that are checked before every request, a scope checker, decisions and notes on findings, and report drafts
 - **Live progress** streamed from the server while a scan runs
 - **Score and grade** for the whole site and for each area
 - **Findings** with evidence, an explanation, and fixes that can be copied
 - **PDF report** and a read-only share link that expires after 7 days
 - **Comparison** of two scans: new, fixed and still open
 - **Ownership verification** through DNS or a file, and **daily or weekly monitoring** with notifications
-- Accounts with secure sessions, activity log, profile and account deletion
+- Accounts with email verification, password reset, two-factor sign-in, device list, activity log and account deletion
+- **Plans** (Free, Pro, Business), API keys, signed webhooks and a script for build pipelines. No payment provider is connected yet.
 - Loading, empty and error states on every screen
 
 ## Run
@@ -52,8 +56,8 @@ flutter run --dart-define=API_URL=http://192.168.1.20:4000
 ## Tests
 
 ```bash
-flutter test             # 18 tests
-cd backend && npm test   # 17 tests
+flutter test             # 33 tests
+cd backend && npm test   # 59 tests
 ```
 
 ## Project structure
@@ -74,11 +78,11 @@ The API is described in [`backend/README.md`](backend/README.md). Weekly progres
 
 ## Before a public release
 
-- Host the API with HTTPS and set `JWT_SECRET`. Release builds of the app do not allow plain HTTP.
+- Host the API with HTTPS and set `JWT_SECRET`, `DATA_KEY` and `SMTP_URL`. Release builds of the app do not allow plain HTTP.
 - Build with the public address: `flutter build appbundle --release --dart-define=API_URL=https://your-server`
 - Create your own upload keystore and `android/key.properties`. Both are git-ignored; never commit them.
 
-The full list is in [`docs/week14/Week15_Remaining_Tasks.md`](docs/week14/Week15_Remaining_Tasks.md).
+The full list is in [`docs/week15/Remaining_Tasks.md`](docs/week15/Remaining_Tasks.md).
 
 ## Team
 

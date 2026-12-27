@@ -143,7 +143,7 @@ export async function softwareFindings(technologies, host, lookup) {
       title: known.total ? `${name} ${version} has ${count}` : `${name} ${version} is no longer supported`,
       detail: [
         attacked.length && `Attackers are known to use ${attacked.map((i) => i.id).slice(0, 3).join(', ')}.`,
-        items[0] && `${items[0].summary.replace(/[.\s]+$/, '')}.`,
+        items[0] && (/[.!?…]$/.test(items[0].summary) ? items[0].summary : `${items[0].summary}.`),
         known.endOfLife && (known.endOfLife === 'ended' ? 'This version no longer receives security fixes.' : `This version stopped receiving security fixes on ${known.endOfLife}.`),
         fromBanner && 'The version comes from a server header. Some Linux distributions fix problems without changing it, so confirm with your package manager.',
       ].filter(Boolean).join(' '),

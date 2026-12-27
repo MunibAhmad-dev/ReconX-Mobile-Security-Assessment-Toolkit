@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { catalogue } from '../scanner/catalogue.js';
 import { z } from 'zod';
 import { sql } from '../db.js';
 import { body, peopleOnly } from '../middleware/index.js';
@@ -12,6 +13,7 @@ import { addWebhook, deleteWebhook, listWebhooks, testWebhook } from '../service
 /** Dashboard, targets, notifications, activity log, plan, API keys and webhooks. */
 export function workspaceRouter() {
   const router = Router();
+  router.get('/checks', (_req, res) => res.json(catalogue()));
   router.get('/dashboard', (req, res) => res.json(dashboard(req.user.id)));
 
   router.get('/targets', (req, res) => res.json({ targets: listTargets(req.user.id) }));

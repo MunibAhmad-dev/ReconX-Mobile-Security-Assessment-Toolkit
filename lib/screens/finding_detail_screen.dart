@@ -5,10 +5,13 @@ import '../data/models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/buttons.dart';
 import '../widgets/common.dart';
+import '../widgets/choice_badges.dart';
+import '../widgets/form_dialog.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/load_state.dart';
 import '../widgets/screen_body.dart';
 import '../widgets/severity_badge.dart';
+import 'bug_reports_screen.dart';
 
 /// Opens a finding and calls [onChanged] afterwards if its state changed.
 Future<void> openFinding(
@@ -31,7 +34,7 @@ Future<void> openFinding(
 }
 
 /// Full details of one finding: description, evidence, recommendation,
-/// copyable fixes and verification steps. Can be marked as reviewed.
+/// copyable fixes and verification steps, plus the user's decision and note.
 class FindingDetailScreen extends StatefulWidget {
   final Finding finding;
   final Assessment assessment;
@@ -49,32 +52,72 @@ class FindingDetailScreen extends StatefulWidget {
 }
 
 class _FindingDetailScreenState extends State<FindingDetailScreen> {
-  late bool _reviewed = widget.finding.reviewed;
-  bool _saving = false;
+  late String _status = widget.finding.status;
+  late String _note = widget.finding.note;
+  bool _drafting = false;
   late String? _fix = widget.finding.fixes.keys.firstOrNull;
 
-  Future<void> _setReviewed(bool value) async {
-    setState(() => _saving = true);
+  Future<void> _setStatus(String value) async {
+    if (value == _status) return;
     final ok = await tryAction(
       context,
-      () => AppStore.api.setReviewed(
+      () => AppStore.api.triage(
         widget.assessment.id,
         widget.finding.id,
-        value,
+        status: value,
       ),
     );
-    if (!mounted) return;
-    setState(() {
-      _saving = false;
-      if (ok) _reviewed = value;
-    });
-    if (!ok) return;
+    if (!ok || !mounted) return;
+    setState(() => _status = value);
     widget.onChanged?.call();
-    AppStore.refresh(); // the dashboard counts unreviewed findings
-    showMessage(
+    AppStore.refresh(); // the dashboard counts open findings
+  }
+
+  Future<void> _editNote() async {
+    final saved = await showFormDialog(
       context,
-      value ? 'Marked as reviewed.' : 'Marked as not reviewed.',
+      title: 'Your note',
+      text:
+          'For example how you confirmed this. It is kept for the next '
+          'assessment and used in bug reports.',
+      fields: [
+        DialogField(
+          'Note',
+          Icons.notes_rounded,
+          (v) => (v ?? '').length > 4000 ? 'Use at most 4000 characters' : null,
+          initial: _note,
+          lines: 4,
+          keyboardType: TextInputType.multiline,
+        ),
+      ],
+      action: 'Save',
+      onSubmit: (v) async {
+        await AppStore.api.triage(
+          widget.assessment.id,
+          widget.finding.id,
+          note: v[0].trim(),
+        );
+        _note = v[0].trim();
+      },
     );
+    if (!saved || !mounted) return;
+    setState(() {});
+    widget.onChanged?.call();
+  }
+
+  Future<void> _writeReport() async {
+    setState(() => _drafting = true);
+    await tryAction(context, () async {
+      final report = await AppStore.api.draftReport(
+        widget.assessment.id,
+        widget.finding.id,
+      );
+      if (!mounted) return;
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => BugReportScreen(id: report.id)));
+    });
+    if (mounted) setState(() => _drafting = false);
   }
 
   Future<void> _copyFix() => copyText(
@@ -109,9 +152,40 @@ class _FindingDetailScreenState extends State<FindingDetailScreen> {
                 'Affected': f.affected,
                 'Severity': f.severity.name.toUpperCase(),
                 if (f.reference.isNotEmpty) 'Reference': f.reference,
+                if (f.ratingPriority != null)
+                  'Usual bounty rating': 'P${f.ratingPriority}',
               },
               colors: {'Severity': severityColor(f.severity)},
             ),
+          ),
+        ),
+
+        const SectionHeader('Your decision'),
+        GlassCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ChoiceBadges(
+                options: findingStatuses,
+                value: _status,
+                onChanged: _setStatus,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _note.isEmpty ? 'No note yet.' : _note,
+                      style: AppText.body,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _editNote,
+                    child: Text(_note.isEmpty ? 'Add note' : 'Edit note'),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
 
@@ -242,19 +316,12 @@ class _FindingDetailScreenState extends State<FindingDetailScreen> {
         ),
         const SizedBox(height: AppSpacing.xl),
 
-        if (_reviewed)
-          GhostButton(
-            label: 'Reviewed · tap to undo',
-            icon: Icons.check_circle,
-            onPressed: _saving ? null : () => _setReviewed(false),
-          )
-        else
-          GradientButton(
-            label: 'Mark as reviewed',
-            icon: Icons.done_all_rounded,
-            loading: _saving,
-            onPressed: () => _setReviewed(true),
-          ),
+        GradientButton(
+          label: 'Write bug report',
+          icon: Icons.edit_note_rounded,
+          loading: _drafting,
+          onPressed: _writeReport,
+        ),
       ],
     );
   }

@@ -1,7 +1,7 @@
-import dns from 'node:dns/promises';
 import { randomUUID } from 'node:crypto';
 import { audit, now, sql } from '../db.js';
 import { AppError, notFound } from '../errors.js';
+import { patientDns } from '../scanner/dns.js';
 import { ScanHttp } from '../scanner/http.js';
 import { parseTarget } from '../scanner/target.js';
 import { randomToken } from './crypto.js';
@@ -52,7 +52,7 @@ export function addTarget(userId, input) {
 }
 
 /** Looks for the token in DNS or in a file that only the site owner can publish. */
-export async function verifyTarget(userId, id, { resolver = new dns.Resolver({ timeout: 4000, tries: 2 }), http } = {}) {
+export async function verifyTarget(userId, id, { resolver = patientDns({ signal: AbortSignal.timeout(15_000) }), http } = {}) {
   const row = find(userId, id);
   const expected = `reconx-verify=${row.token}`;
   const target = parseTarget(row.host);
@@ -62,7 +62,7 @@ export async function verifyTarget(userId, id, { resolver = new dns.Resolver({ t
   if (txt.some((parts) => parts.join('').trim() === expected)) method = 'dns';
 
   if (!method) {
-    http ??= new ScanHttp(target, { budget: 2, signal: AbortSignal.timeout(20_000) });
+    http ??= new ScanHttp(target, { budget: 2, signal: AbortSignal.timeout(30_000) });
     // Same host only: a redirect elsewhere would prove nothing about this one.
     const base = target.lab ? [`http://${row.host}`] : [`https://${row.host}`, `http://${row.host}`];
     for (const origin of base) {

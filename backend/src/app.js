@@ -8,6 +8,7 @@ import { config } from './config.js';
 import { AppError, notFound } from './errors.js';
 import { errorHandler, requireAuth } from './middleware/index.js';
 import { authRouter } from './routes/auth.js';
+import { programsRouter, submissionsRouter } from './routes/programs.js';
 import { scansRouter } from './routes/scans.js';
 import { workspaceRouter } from './routes/workspace.js';
 import { sharedPage } from './services/report.js';
@@ -43,6 +44,8 @@ export function createApp() {
   });
   app.use('/api/auth', authRouter());
   app.use('/api/scans', requireAuth, scansRouter());
+  app.use('/api/programs', requireAuth, programsRouter());
+  app.use('/api/submissions', requireAuth, submissionsRouter());
   app.use('/api', requireAuth, workspaceRouter());
 
   app.get('/r/:token', (req, res) => {

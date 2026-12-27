@@ -28,6 +28,7 @@ class PillTabs extends StatelessWidget {
         children: [
           for (var i = 0; i < tabs.length; i++)
             Expanded(
+              flex: tabs[i].length + 4, // longer names get more room
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => onChanged(i),
@@ -42,12 +43,14 @@ class PillTabs extends StatelessWidget {
                           )
                         : null,
                   ),
-                  child: Text(
-                    tabs[i].toUpperCase(),
-                    textAlign: TextAlign.center,
-                    style: AppText.badge.copyWith(
-                      fontSize: 10.5,
-                      color: i == selected ? AppColors.cyan : AppColors.text3,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      tabs[i].toUpperCase(),
+                      style: AppText.badge.copyWith(
+                        fontSize: 10.5,
+                        color: i == selected ? AppColors.cyan : AppColors.text3,
+                      ),
                     ),
                   ),
                 ),

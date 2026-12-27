@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'data/app_store.dart';
-import 'screens/plan_screen.dart';
 import 'screens/sign_in_screen.dart';
 import 'screens/splash_screen.dart';
 import 'theme/app_theme.dart';
@@ -62,8 +61,6 @@ class _ReconXAppState extends State<ReconXApp> {
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       home: const SplashScreen(),
-      // Opened by name, because any screen can reach a plan limit.
-      routes: {'/plan': (_) => const PlanScreen()},
     );
   }
 }

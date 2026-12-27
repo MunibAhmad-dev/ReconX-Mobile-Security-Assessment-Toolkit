@@ -10,6 +10,10 @@ import '../widgets/progress.dart';
 import '../widgets/screen_body.dart';
 import '../widgets/severity_badge.dart';
 
+void openPlans(BuildContext context) =>
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const PlanScreen()));
+
 /// Current plan, what is used of it, and what the other plans include.
 class PlanScreen extends StatelessWidget {
   const PlanScreen({super.key});
@@ -17,7 +21,10 @@ class PlanScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Loader<PlanOverview>(
-      load: AppStore.api.plan,
+      load: () async {
+        await AppStore.reloadUser(); // keeps the plan shown in settings correct
+        return AppStore.api.plan();
+      },
       layout: (context, children, reload) => ScreenBody(
         standalone: true,
         onRefresh: reload,
@@ -58,6 +65,11 @@ class PlanScreen extends StatelessWidget {
                 'Saved targets',
                 data.usage['targets']!,
                 data.plan.targets,
+              ),
+              _Usage(
+                'Bug bounty programs',
+                data.usage['programs']!,
+                data.plan.programs,
               ),
               if (data.plan.apiKeys > 0)
                 _Usage('API keys', data.usage['apiKeys']!, data.plan.apiKeys),
@@ -127,7 +139,9 @@ class _PlanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final features = [
       '${plan.scansPerMonth} assessments per month',
+      'Up to ${plan.pagesPerScan} pages and endpoints per assessment',
       countLabel(plan.targets, 'saved target'),
+      countLabel(plan.programs, 'bug bounty program'),
       plan.dailyMonitoring ? 'Daily or weekly monitoring' : 'Weekly monitoring',
       if (plan.apiKeys > 0) '${countLabel(plan.apiKeys, 'API key')} for CI/CD',
       if (plan.webhooks > 0) countLabel(plan.webhooks, 'signed webhook'),

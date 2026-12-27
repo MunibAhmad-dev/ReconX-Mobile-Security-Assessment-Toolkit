@@ -3,12 +3,14 @@ import { EventEmitter } from 'node:events';
 import { config } from '../config.js';
 import { audit, now, sql, transaction } from '../db.js';
 import { AppError, notFound } from '../errors.js';
-import { runScan, selectModules } from '../scanner/engine.js';
+import { mayRun, runScan, selectModules } from '../scanner/engine.js';
 import { MODULES } from '../scanner/modules.js';
+import { ratingOf } from '../scanner/rating.js';
 import { owaspCoverage } from '../scanner/rules.js';
 import { parseTarget } from '../scanner/target.js';
 import { notify } from './notifications.js';
-import { requireRoom } from './plans.js';
+import { planOf, requireRoom } from './plans.js';
+import { applyProgram } from './programs.js';
 import { isVerified } from './targets.js';
 import { lookupVulnerabilities } from './vulnerabilities.js';
 import { randomToken, sha256 } from './crypto.js';
@@ -28,7 +30,7 @@ function countFindings(scanId) {
 export const summary = (row) => ({
   id: row.id, number: displayId(row.number), host: row.host, status: row.status, source: row.source, error: row.error,
   score: row.score, grade: row.grade, counts: countFindings(row.id), modules: JSON.parse(row.modules),
-  createdAt: row.created_at, finishedAt: row.finished_at,
+  createdAt: row.created_at, finishedAt: row.finished_at, programId: row.program_id,
 });
 
 export function findScan(userId, id) {
@@ -38,15 +40,15 @@ export function findScan(userId, id) {
 }
 
 const readFindings = (scanId) =>
-  sql('SELECT data, reviewed_at FROM findings WHERE scan_id = ? ORDER BY position').all(scanId)
-    .map((f) => ({ ...JSON.parse(f.data), reviewed: !!f.reviewed_at }));
+  sql('SELECT data, reviewed_at, status, note FROM findings WHERE scan_id = ? ORDER BY position').all(scanId)
+    .map((f) => ({ ...JSON.parse(f.data), reviewed: !!f.reviewed_at, status: f.status, note: f.note, rating: ratingOf(JSON.parse(f.data).id) }));
 
 /** Full scan: summary + findings + module results. `live` is set while it runs. */
 export function details(row) {
   const result = row.result ? JSON.parse(row.result) : {};
   const findings = readFindings(row.id);
   return {
-    ...summary(row), ...result, findings, owasp: owaspCoverage(findings, result.categories ?? []),
+    ...summary(row), ...result, findings, owasp: owaspCoverage(findings, result.categories ?? [], result.steps),
     live: active.get(row.id)?.state ?? null,
   };
 }
@@ -54,11 +56,19 @@ export function details(row) {
 export const listScans = (userId) =>
   sql('SELECT * FROM scans WHERE user_id = ? ORDER BY created_at DESC, number DESC LIMIT 200').all(userId).map(summary);
 
-export function startScan(userId, { target: input, modules: ids, source = 'manual' }) {
-  const target = parseTarget(input);
-  const verified = isVerified(userId, target);
-  const modules = selectModules(ids, verified);
-  const refused = MODULES.filter((m) => m.active && ids.includes(m.id) && !verified);
+/** The API description used last time, so monitoring finds it again. */
+function knownSpec(userId, host) {
+  const row = sql("SELECT json_extract(result, '$.sections.apis.spec') AS spec FROM scans WHERE user_id = ? AND host = ? AND json_extract(result, '$.sections.apis.spec') IS NOT NULL ORDER BY created_at DESC LIMIT 1").get(userId, host);
+  return row?.spec ?? null;
+}
+
+export function startScan(userId, { target: input, modules: ids, source = 'manual', programId = null, apiSpec = null }) {
+  const parsed = parseTarget(input);
+  const target = { ...(programId ? applyProgram(userId, programId, parsed) : parsed), apiSpec: apiSpec || (ids.includes('apis') ? knownSpec(userId, parsed.label) : null) };
+  const demo = !config.ownerCheck && source === 'manual' && !programId; // see config.js
+  const verified = isVerified(userId, target) || demo;
+  const modules = selectModules(ids, verified, !!programId);
+  const refused = MODULES.filter((m) => ids.includes(m.id) && !mayRun(m, verified, !!programId));
   if (refused.length) {
     throw new AppError(403, 'not_verified', `Verify that you own ${target.label} before running: ${refused.map((m) => m.title).join(', ')}.`);
   }
@@ -67,7 +77,7 @@ export function startScan(userId, { target: input, modules: ids, source = 'manua
   }
   if (!target.lab) {
     const user = sql('SELECT email_verified_at FROM users WHERE id = ?').get(userId);
-    if (config.requireVerifiedEmail && !user.email_verified_at) throw new AppError(403, 'email_unverified', 'Verify your email address before you assess a public website.');
+    if ((config.requireVerifiedEmail || programId) && !user.email_verified_at) throw new AppError(403, 'email_unverified', 'Verify your email address before you assess a public website.');
     requireRoom(userId, 'scans');
   }
   // A safety limit on top of the plan.
@@ -78,8 +88,8 @@ export function startScan(userId, { target: input, modules: ids, source = 'manua
   const id = randomUUID();
   const row = transaction(() => {
     const { scan_counter: number } = sql('UPDATE users SET scan_counter = scan_counter + 1 WHERE id = ? RETURNING scan_counter').get(userId);
-    sql('INSERT INTO scans (id, user_id, number, host, modules, status, source, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(id, userId, number, target.label, JSON.stringify(modules.map((m) => m.id)), 'running', source, now());
+    sql('INSERT INTO scans (id, user_id, number, host, modules, status, source, program_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(id, userId, number, target.label, JSON.stringify(modules.map((m) => m.id)), 'running', source, programId, now());
     audit(userId, 'scan.started', `${target.label} (${source})`);
     return findScan(userId, id);
   });
@@ -100,7 +110,7 @@ async function execute(row, target, modules, entry) {
   let result = null;
   try {
     result = await runScan({
-      target, modules, lookup: lookupVulnerabilities, signal: AbortSignal.any([entry.controller.signal, AbortSignal.timeout(180_000)]),
+      target, modules, lookup: lookupVulnerabilities, pageLimit: planOf(row.user_id).pagesPerScan, signal: AbortSignal.any([entry.controller.signal, AbortSignal.timeout(900_000)]),
       onChange: (state) => { entry.state = state; entry.emitter.emit('change'); },
     });
   } catch (e) {
@@ -129,9 +139,28 @@ function save(row, status, error, result) {
       .run(status, error, score, grade, result ? JSON.stringify(rest) : null, now(), row.id);
     findings.forEach((f, i) => sql('INSERT OR IGNORE INTO findings (scan_id, id, position, severity, data) VALUES (?, ?, ?, ?, ?)')
       .run(row.id, f.id, i, f.severity, JSON.stringify(f)));
+    keepDecisions(row);
     audit(row.user_id, `scan.${status}`, row.host);
     if (row.source === 'monitor') reportMonitorResult(row, status, error);
   });
+}
+
+/**
+ * Decisions carry over to the next scan of the same host, so nobody has to judge
+ * the same finding twice. A problem that got worse, or came back after it was
+ * marked as fixed, starts again as new.
+ */
+function keepDecisions(row) {
+  const previous = sql("SELECT id FROM scans WHERE user_id = ? AND host = ? AND status = 'complete' AND id <> ? ORDER BY created_at DESC, number DESC LIMIT 1")
+    .get(row.user_id, row.host, row.id);
+  if (!previous) return;
+  for (const old of sql("SELECT id, severity, status, note, reviewed_at FROM findings WHERE scan_id = ? AND (status <> 'new' OR note <> '')").all(previous.id)) {
+    const current = sql('SELECT severity FROM findings WHERE scan_id = ? AND id = ?').get(row.id, old.id);
+    if (!current) continue;
+    const again = old.status === 'fixed' || SEVERITIES.indexOf(current.severity) < SEVERITIES.indexOf(old.severity);
+    sql('UPDATE findings SET status = ?, note = ?, reviewed_at = ? WHERE scan_id = ? AND id = ?')
+      .run(again ? 'new' : old.status, old.note, again ? null : old.reviewed_at, row.id, old.id);
+  }
 }
 
 /** Tells the owner what changed since the previous scan of the same host. */
@@ -165,7 +194,7 @@ function diff(base, latest) {
   const after = readFindings(latest.id);
   const ids = (list) => new Set(list.map((f) => f.id));
   const [b, a] = [ids(before), ids(after)];
-  const checked = new Set(JSON.parse(latest.result).steps.filter((s) => s.status === 'done').map((s) => s.id));
+  const checked = new Set(JSON.parse(latest.result).steps.filter((s) => s.status === 'done' && !s.partial).map((s) => s.id));
   const gone = before.filter((f) => !a.has(f.id));
   return {
     scoreChange: latest.score - base.score,
@@ -200,10 +229,17 @@ export function watchScan(row, onState, onEnd) {
   return () => entry.emitter.off('change', listener);
 }
 
-export function setReviewed(userId, scanId, findingId, reviewed) {
+/** new and confirmed are open; every other status needs no more work. */
+export const FINDING_STATUSES = ['new', 'confirmed', 'reported', 'fixed', 'accepted', 'false_positive'];
+const OPEN = ['new', 'confirmed'];
+
+export function triageFinding(userId, scanId, findingId, { status, note }) {
   findScan(userId, scanId);
-  const { changes } = sql('UPDATE findings SET reviewed_at = ? WHERE scan_id = ? AND id = ?').run(reviewed ? now() : null, scanId, findingId);
-  if (!changes) throw notFound('This finding');
+  const row = sql('SELECT status, note, reviewed_at FROM findings WHERE scan_id = ? AND id = ?').get(scanId, findingId);
+  if (!row) throw notFound('This finding');
+  const next = status ?? row.status;
+  sql('UPDATE findings SET status = ?, note = ?, reviewed_at = ? WHERE scan_id = ? AND id = ?')
+    .run(next, note ?? row.note, OPEN.includes(next) ? null : row.reviewed_at ?? now(), scanId, findingId);
 }
 
 export async function deleteScans(userId, id) {

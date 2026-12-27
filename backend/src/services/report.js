@@ -108,15 +108,15 @@ export function writePdf(scan, stream, { brand = 'ReconX' } = {}) {
 
 /** "CVE-2021-41773 (critical, used in attacks, 99% likely within 30 days)" */
 function describe(v) {
-  const likely = v.epss >= 0.01 ? `${Math.round(v.epss * 100)}% likely to be used within 30 days` : null;
+  const likely = v.epss >= 0.01 ? `${v.epss > 0.99 ? 'over 99' : Math.round(v.epss * 100)}% likely to be used within 30 days` : null;
   return `${v.id} (${[v.severity, v.exploited && 'used in real attacks', likely].filter(Boolean).join(', ')})`;
 }
 
 /** A leading =, +, - or @ would run as a formula in a spreadsheet, so it is defused. */
 const cell = (v) => `"${String(v ?? '').replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
 export const toCsv = (scan) => [
-  ['Severity', 'Title', 'Category', 'Affected', 'Reference', 'Evidence', 'Fix', 'Reviewed'],
-  ...scan.findings.map((f) => [f.severity, f.title, f.category, f.affected, f.reference, f.evidence, f.recommendation, f.reviewed ? 'yes' : 'no']),
+  ['Severity', 'Title', 'Category', 'Affected', 'Reference', 'Evidence', 'Fix', 'Status', 'Note'],
+  ...scan.findings.map((f) => [f.severity, f.title, f.category, f.affected, f.reference, f.evidence, f.recommendation, f.status, f.note]),
 ].map((row) => row.map(cell).join(',')).join('\r\n');
 
 const LEVELS = ['critical', 'high', 'medium', 'low'];

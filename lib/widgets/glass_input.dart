@@ -57,6 +57,9 @@ class GlassInput extends StatelessWidget {
   final bool mono;
   final Iterable<String>? autofillHints;
 
+  /// More than one line makes a text area that grows up to twice this height.
+  final int lines;
+
   const GlassInput({
     super.key,
     required this.hint,
@@ -71,6 +74,7 @@ class GlassInput extends StatelessWidget {
     this.suffix,
     this.mono = true,
     this.autofillHints,
+    this.lines = 1,
   });
 
   @override
@@ -87,11 +91,13 @@ class GlassInput extends StatelessWidget {
       textInputAction: textInputAction,
       obscureText: obscureText,
       autofillHints: autofillHints,
+      minLines: lines,
+      maxLines: lines == 1 ? 1 : lines * 2,
       cursorColor: AppColors.cyan,
       style: style,
       decoration: glassInputDecoration(
         hint: hint,
-        icon: icon,
+        icon: lines == 1 ? icon : null, // long text needs the full width
         suffix: suffix,
         label: label,
       ),

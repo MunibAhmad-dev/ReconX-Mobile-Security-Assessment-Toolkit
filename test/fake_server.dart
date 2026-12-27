@@ -16,6 +16,9 @@ class FakeServer {
   bool offline = false;
   bool twoFactor = false;
   String plan = 'free';
+  bool emailVerified = false;
+  bool rulesAccepted = false;
+  String reportStatus = 'draft';
   Duration delay = Duration.zero;
   final requests = <String>[];
   final bodies = <Map<String, dynamic>>[];
@@ -32,7 +35,8 @@ class FakeServer {
   Map<String, dynamic> get _user => {
     'name': 'Test Student',
     'email': 'student@example.com',
-    'emailVerified': false,
+    'emailVerified': emailVerified,
+    'rulesAccepted': rulesAccepted,
     'twoFactor': twoFactor,
     'plan': plan,
   };
@@ -41,6 +45,40 @@ class FakeServer {
     'user': _user,
     'accessToken': 'access-${++_session}',
     'refreshToken': 'refresh-$_session',
+  };
+
+  static const program = {
+    'id': 'p1',
+    'name': 'Example public program',
+    'platform': 'bugcrowd',
+    'policyUrl': 'https://bugcrowd.com/engagements/example',
+    'inScope': ['*.example.com', 'a-rather-long-subdomain.example.org/shop'],
+    'outOfScope': ['blog.example.com'],
+    'automation': true,
+    'maxRps': 3,
+    'headerName': 'X-Bug-Bounty',
+    'headerValue': 'student',
+    'scans': 2,
+    'reports': 1,
+  };
+
+  Map<String, dynamic> get _report => {
+    'id': 'r1',
+    'title': 'No content security policy on example.com',
+    'host': 'example.com',
+    'programName': 'Example public program',
+    'severity': 'high',
+    'vrt': 'Lack of Security Headers > Content-Security-Policy',
+    'priority': 5,
+    'body': '## Summary\nInjected scripts would run.',
+    'status': reportStatus,
+    'reference': '',
+    'reward': 250,
+    'updatedAt': '2026-12-20T09:00:00.000Z',
+    'review': [
+      {'ok': true, 'text': 'Allowed by the scope entry *.example.com.'},
+      {'ok': false, 'text': 'Usually rated P5 (informational).'},
+    ],
   };
 
   static final Map<String, dynamic> _summary = {
@@ -151,6 +189,8 @@ class FakeServer {
                 bodies.last['code'] == code
             ? json(_newSession())
             : error(401, 'bad_code', 'The code is wrong or was already used.');
+      case 'POST /api/auth/register':
+        return json(_newSession(), 201);
       case 'POST /api/auth/forgot':
         return json({'delivery': 'email'}, 202);
       case 'POST /api/auth/reset':
@@ -221,6 +261,34 @@ class FakeServer {
         ],
       }),
       'GET /api/auth/me' => json({'user': _user}),
+      'POST /api/auth/verify-email/send' => json({'delivery': 'email'}, 202),
+      'POST /api/auth/verify-email' =>
+        bodies.last['code'] == code
+            ? json({'user': _user..['emailVerified'] = emailVerified = true})
+            : error(422, 'bad_code', 'The code is wrong or has expired.'),
+      'PATCH /api/auth/me' => json({
+        'user': _user..['rulesAccepted'] = rulesAccepted = true,
+      }),
+      'GET /api/programs' => json({
+        'programs': [program],
+      }),
+      'POST /api/programs' => json({'program': program}, 201),
+      'GET /api/programs/p1' => json({'program': program}),
+      'POST /api/programs/p1/check' => json({
+        'allowed': bodies.last['address'] != 'blog.example.com',
+        'reason': 'Excluded by the out-of-scope entry blog.example.com.',
+      }),
+      'GET /api/submissions' => json({
+        'submissions': [_report],
+        'stats': {'open': 1, 'accepted': 0, 'rewards': 250, 'acceptance': null},
+      }),
+      'POST /api/submissions' => json({'submission': _report}, 201),
+      'GET /api/submissions/r1' => json({'submission': _report}),
+      'PATCH /api/submissions/r1' => json({
+        'submission': _report
+          ..['status'] = reportStatus = bodies.last['status'] ?? reportStatus,
+      }),
+      'PATCH /api/scans/scan-1/findings/csp-missing' => http.Response('', 204),
       'GET /api/auth/sessions' => json({
         'sessions': [
           for (final current in [true, false])
@@ -242,7 +310,13 @@ class FakeServer {
       'GET /api/plan' => json({
         'current': plan,
         'expiresAt': null,
-        'usage': {'scans': 20, 'targets': 1, 'apiKeys': 1, 'webhooks': 1},
+        'usage': {
+          'scans': 20,
+          'targets': 1,
+          'programs': 1,
+          'apiKeys': 1,
+          'webhooks': 1,
+        },
         'plans': [
           for (final (id, name, limit, extras) in const [
             ('free', 'Free', 20, 0),
@@ -253,7 +327,9 @@ class FakeServer {
               'name': name,
               'price': extras > 0 ? r'$9 / month' : null,
               'scansPerMonth': limit,
+              'pagesPerScan': 100,
               'targets': 2,
+              'programs': 1,
               'monitoring': ['weekly'],
               'apiKeys': extras,
               'webhooks': extras,
@@ -291,6 +367,27 @@ class FakeServer {
         'The Free plan includes 2 saved targets.',
       ),
       'POST /api/notifications/read' => http.Response('', 204),
+      'GET /api/checks' => json({
+        'total': 2,
+        'modules': [
+          {
+            'id': 'headers',
+            'title': 'Security headers',
+            'ownerOnly': false,
+            'checks': [
+              {'title': 'Missing Referrer-Policy', 'severity': 'low'},
+            ],
+          },
+          {
+            'id': 'exposure',
+            'title': 'Exposed files',
+            'ownerOnly': true,
+            'checks': [
+              {'title': 'Public file: /.env', 'severity': 'critical'},
+            ],
+          },
+        ],
+      }),
       'GET /api/activity' => json({
         'activity': [
           {

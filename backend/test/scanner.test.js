@@ -44,8 +44,8 @@ const rules = (r) => r.findings.map((f) => f.rule);
 
 test('good headers produce no findings', () => {
   const r = page({
-    'strict-transport-security': 'max-age=31536000', 'content-security-policy': "default-src 'self'; frame-ancestors 'none'",
-    'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'permissions-policy': 'camera=()',
+    'strict-transport-security': 'max-age=31536000; includeSubDomains', 'content-security-policy': "default-src 'self'; base-uri 'self'; frame-ancestors 'none'",
+    'cross-origin-opener-policy': 'same-origin', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'permissions-policy': 'camera=()',
     'set-cookie': ['id=secret; Secure; HttpOnly; SameSite=Lax'],
   });
   assert.deepEqual(r.findings, []);

@@ -118,6 +118,15 @@ class ReconApi {
     client.send('POST', '/api/auth/verify-email', body: {'code': code}),
   );
 
+  /// [purpose] is owner, hunter or learner.
+  Future<UserProfile> acceptRules(String purpose) => _user(
+    client.send(
+      'PATCH',
+      '/api/auth/me',
+      body: {'purpose': purpose, 'rulesAccepted': true},
+    ),
+  );
+
   Future<UserProfile> setEmailAlerts(bool on) =>
       _user(client.send('PATCH', '/api/auth/me', body: {'emailAlerts': on}));
 
@@ -209,11 +218,19 @@ class ReconApi {
     String target,
     List<String> modules, {
     required bool authorized,
+    String? programId,
+    String? apiSpec,
   }) async {
     final json = await client.send(
       'POST',
       '/api/scans',
-      body: {'target': target, 'modules': modules, 'authorized': authorized},
+      body: {
+        'target': target,
+        'modules': modules,
+        'authorized': authorized,
+        'programId': ?programId,
+        'apiSpec': ?apiSpec,
+      },
     );
     return Assessment.fromJson(json['scan']);
   }
@@ -251,12 +268,17 @@ class ReconApi {
 
   Future<void> clearHistory() => client.send('DELETE', '/api/scans');
 
-  Future<void> setReviewed(String scanId, String findingId, bool reviewed) =>
-      client.send(
-        'PATCH',
-        '/api/scans/$scanId/findings/${Uri.encodeComponent(findingId)}',
-        body: {'reviewed': reviewed},
-      );
+  /// Saves the user's decision about a finding, a note, or both.
+  Future<void> triage(
+    String scanId,
+    String findingId, {
+    String? status,
+    String? note,
+  }) => client.send(
+    'PATCH',
+    '/api/scans/$scanId/findings/${Uri.encodeComponent(findingId)}',
+    body: {'status': ?status, 'note': ?note},
+  );
 
   Future<Comparison> compare(String baseId, String latestId) async =>
       Comparison.fromJson(
@@ -275,6 +297,64 @@ class ReconApi {
   /// Creates a read-only link that stops working after seven days.
   Future<String> shareLink(String id) async =>
       (await client.send('POST', '/api/scans/$id/share'))['url'] as String;
+
+  // ── Bug bounty programs and reports ────────────────────────
+  Future<List<Program>> programs() async => _list(
+    await client.send('GET', '/api/programs'),
+    'programs',
+  ).map(Program.fromJson).toList();
+
+  Future<Program> program(String id) async => Program.fromJson(
+    (await client.send('GET', '/api/programs/$id'))['program'],
+  );
+
+  /// Adds a program, or replaces it if it has an id. The user has confirmed
+  /// that they follow its rules.
+  Future<Program> saveProgram(Program p) async => Program.fromJson(
+    (await client.send(
+      p.id.isEmpty ? 'POST' : 'PUT',
+      p.id.isEmpty ? '/api/programs' : '/api/programs/${p.id}',
+      body: {...p.toJson(), 'confirmed': true},
+    ))['program'],
+  );
+
+  Future<void> deleteProgram(String id) =>
+      client.send('DELETE', '/api/programs/$id');
+
+  /// Is this address in scope, and which entry decides it?
+  Future<(bool, String)> checkScope(String programId, String address) async {
+    final json = await client.send(
+      'POST',
+      '/api/programs/$programId/check',
+      body: {'address': address},
+    );
+    return (json['allowed'] as bool, json['reason'] as String);
+  }
+
+  Future<BugReports> bugReports() async =>
+      BugReports.fromJson(await client.send('GET', '/api/submissions'));
+
+  Future<BugReport> bugReport(String id) =>
+      _report(client.send('GET', '/api/submissions/$id'));
+
+  /// Creates a draft from a finding, or opens the one that already exists.
+  Future<BugReport> draftReport(String scanId, String findingId) => _report(
+    client.send(
+      'POST',
+      '/api/submissions',
+      body: {'scanId': scanId, 'findingId': findingId},
+    ),
+  );
+
+  Future<BugReport> updateReport(String id, Map<String, dynamic> changes) =>
+      _report(client.send('PATCH', '/api/submissions/$id', body: changes));
+
+  Future<void> deleteReport(String id) =>
+      client.send('DELETE', '/api/submissions/$id');
+
+  static Future<BugReport> _report(
+    Future<Map<String, dynamic>> response,
+  ) async => BugReport.fromJson((await response)['submission']);
 
   // ── Targets, notifications, activity ───────────────────────
   Future<List<Target>> targets() async => _list(
@@ -307,6 +387,10 @@ class ReconApi {
     await client.send('GET', '/api/activity'),
     'activity',
   ).map(ActivityEntry.fromJson).toList();
+
+  /// Every check the scanner can run, grouped by module.
+  Future<CheckList> checks() async =>
+      CheckList.fromJson(await client.send('GET', '/api/checks'));
 
   static Future<UserProfile> _user(
     Future<Map<String, dynamic>> response,

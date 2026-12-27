@@ -112,6 +112,9 @@ class AppStore {
   static Future<void> verifyEmail(String code) async =>
       _setUser(await api.verifyEmail(code));
 
+  static Future<void> acceptRules(String purpose) async =>
+      _setUser(await api.acceptRules(purpose));
+
   static Future<void> setEmailAlerts(bool on) async =>
       _setUser(await api.setEmailAlerts(on));
 

@@ -8,6 +8,7 @@ import 'package:reconx/data/app_store.dart';
 import 'package:reconx/data/models.dart';
 import 'package:reconx/data/validators.dart';
 import 'package:reconx/screens/activity_screen.dart';
+import 'package:reconx/screens/checks_screen.dart';
 import 'package:reconx/screens/compare_screen.dart';
 import 'package:reconx/screens/developer_screen.dart';
 import 'package:reconx/screens/finding_detail_screen.dart';
@@ -354,6 +355,7 @@ void main() {
       const PasswordResetScreen(),
       const PlanScreen(),
       const DeveloperScreen(),
+      const ChecksScreen(),
     ]) {
       await tester.pumpWidget(
         wrap(KeyedSubtree(key: UniqueKey(), child: screen)),

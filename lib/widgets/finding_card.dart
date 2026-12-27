@@ -6,7 +6,7 @@ import 'glass_card.dart';
 import 'severity_badge.dart';
 
 /// One finding with its severity, evidence and recommendation.
-/// Shows a "Reviewed" mark once the user has reviewed it.
+/// Shows the user's decision once there is one.
 class FindingCard extends StatelessWidget {
   final Finding finding;
   final VoidCallback? onTap;
@@ -59,7 +59,9 @@ class FindingCard extends StatelessWidget {
                 ],
                 Expanded(
                   child: Text(
-                    finding.reviewed ? 'Reviewed' : finding.category,
+                    finding.status == 'new'
+                        ? finding.category
+                        : findingStatuses[finding.status]!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: finding.reviewed

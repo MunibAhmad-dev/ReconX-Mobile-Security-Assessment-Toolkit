@@ -24,6 +24,7 @@ class GradientProgressBar extends StatelessWidget {
     final v = value.clamp(0.0, 1.0);
 
     return Container(
+      width: double.infinity, // the track stays visible at zero
       height: height,
       decoration: BoxDecoration(
         color: const Color(0x14FFFFFF),

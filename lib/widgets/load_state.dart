@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../data/app_store.dart';
 import '../data/models.dart';
+import '../screens/plan_screen.dart';
 import '../services/api_client.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
@@ -255,7 +256,7 @@ Future<void> showApiError(BuildContext context, ApiException e) async {
       ],
     ),
   );
-  if (go == true && context.mounted) Navigator.of(context).pushNamed('/plan');
+  if (go == true && context.mounted) openPlans(context);
 }
 
 /// Runs an action and shows its error, if any. Returns whether it worked.

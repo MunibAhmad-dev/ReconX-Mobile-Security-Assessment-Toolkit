@@ -20,42 +20,43 @@ import '../widgets/severity_badge.dart';
 const _outboxNote =
     ' This is a development server, so the email was saved in backend/data/outbox.';
 
+/// Sends a code to the user's address and asks for it.
+Future<void> verifyEmail(BuildContext context) async {
+  var saved = false;
+  try {
+    saved = await AppStore.api.sendEmailCode();
+  } on ApiException catch (e) {
+    // A code sent less than a minute ago still works, so go on with that one.
+    if (e.code != 'too_many_attempts') {
+      if (context.mounted) showMessage(context, e.message);
+      return;
+    }
+  }
+  if (!context.mounted) return;
+  final done = await showFormDialog(
+    context,
+    title: 'Verify your email',
+    text:
+        'Enter the 8-digit code we sent to ${AppStore.user.value?.email}.'
+        '${saved ? _outboxNote : ''}',
+    fields: const [
+      DialogField(
+        'Code',
+        Icons.pin_outlined,
+        Validators.code,
+        keyboardType: TextInputType.number,
+        autofillHints: [AutofillHints.oneTimeCode],
+      ),
+    ],
+    action: 'Verify',
+    onSubmit: (v) => AppStore.verifyEmail(v[0].trim()),
+  );
+  if (done && context.mounted) showMessage(context, 'Email verified.');
+}
+
 /// Email verification, password, two-factor login and signed-in devices.
 class SecurityScreen extends StatelessWidget {
   const SecurityScreen({super.key});
-
-  Future<void> _verifyEmail(BuildContext context) async {
-    var saved = false;
-    try {
-      saved = await AppStore.api.sendEmailCode();
-    } on ApiException catch (e) {
-      // A code sent less than a minute ago still works, so go on with that one.
-      if (e.code != 'too_many_attempts') {
-        if (context.mounted) showMessage(context, e.message);
-        return;
-      }
-    }
-    if (!context.mounted) return;
-    final done = await showFormDialog(
-      context,
-      title: 'Verify your email',
-      text:
-          'Enter the 8-digit code we sent to ${AppStore.user.value?.email}.'
-          '${saved ? _outboxNote : ''}',
-      fields: const [
-        DialogField(
-          'Code',
-          Icons.pin_outlined,
-          Validators.code,
-          keyboardType: TextInputType.number,
-          autofillHints: [AutofillHints.oneTimeCode],
-        ),
-      ],
-      action: 'Verify',
-      onSubmit: (v) => AppStore.verifyEmail(v[0].trim()),
-    );
-    if (done && context.mounted) showMessage(context, 'Email verified.');
-  }
 
   Future<void> _changePassword(
     BuildContext context,
@@ -160,7 +161,7 @@ class SecurityScreen extends StatelessWidget {
                       verified ? 'Verified' : 'Verify',
                       severity: verified ? Severity.pass : Severity.medium,
                     ),
-                    onTap: verified ? null : () => _verifyEmail(context),
+                    onTap: verified ? null : () => verifyEmail(context),
                   ),
                   ModuleRow(
                     icon: Icons.phonelink_lock_outlined,

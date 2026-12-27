@@ -1,5 +1,3 @@
-import 'package:flutter/material.dart';
-
 import '../data/app_store.dart';
 import '../data/models.dart';
 import '../theme/app_theme.dart';
@@ -8,18 +6,24 @@ import '../widgets/common.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/list_item_card.dart';
-import '../widgets/module_toggle.dart';
 import '../widgets/load_state.dart';
+import '../widgets/module_toggle.dart';
 import '../widgets/motion.dart';
 import '../widgets/progress.dart';
 import '../widgets/screen_body.dart';
 import '../widgets/severity_badge.dart';
 import '../widgets/stat_card.dart';
+import 'bug_reports_screen.dart';
 import 'new_assessment_screen.dart';
 import 'notifications_screen.dart';
 import 'open_assessment.dart';
+
+import 'package:flutter/material.dart';
+
 import 'profile_screen.dart';
+import 'programs_screen.dart';
 import 'settings_screen.dart';
+import 'setup_screen.dart';
 import 'targets_screen.dart';
 
 /// 03 · Home dashboard — workspace overview.
@@ -28,6 +32,9 @@ class HomeScreen extends StatelessWidget {
   final ValueChanged<int> onOpenTab;
 
   const HomeScreen({super.key, required this.onOpenTab});
+
+  void _push(BuildContext context, Widget screen) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
   void _startRecon(BuildContext context) => Navigator.of(context).push(
     MaterialPageRoute(
@@ -163,6 +170,40 @@ class HomeScreen extends StatelessWidget {
                   Expanded(child: StatCard(stat: stat)),
                 ],
               ],
+            ),
+
+            const SectionHeader('Bug bounty'),
+            GlassCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  if (!u.emailVerified || !u.rulesAccepted)
+                    ModuleRow(
+                      icon: Icons.checklist_rounded,
+                      title: 'Finish setting up',
+                      subtitle: u.emailVerified
+                          ? 'Accept the rules of use'
+                          : 'Verify your email to add programs',
+                      trailing: const Chevron(),
+                      onTap: () => _push(context, const SetupScreen()),
+                    ),
+                  ModuleRow(
+                    icon: Icons.flag_outlined,
+                    title: 'Programs',
+                    subtitle: 'Scope, rules and scope check',
+                    trailing: const Chevron(),
+                    onTap: () => _push(context, const ProgramsScreen()),
+                  ),
+                  ModuleRow(
+                    icon: Icons.edit_note_rounded,
+                    title: 'Bug reports',
+                    subtitle: 'Drafts, status and rewards',
+                    showDivider: false,
+                    trailing: const Chevron(),
+                    onTap: () => _push(context, const BugReportsScreen()),
+                  ),
+                ],
+              ),
             ),
 
             if (board.trend.length > 1) ...[

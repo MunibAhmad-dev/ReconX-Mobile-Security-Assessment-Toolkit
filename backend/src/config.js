@@ -47,12 +47,16 @@ export const config = {
   // Loopback may only be scanned on these ports, and never in production.
   labPorts: production ? [] : list(env.LAB_PORTS ?? '4100,4101').map(Number),
   maxScansPerDay: Number(env.MAX_SCANS_PER_DAY ?? 50),
-  requestBudget: 45, // hard cap of HTTP requests one scan may send
+  requestBudget: 45, // hard cap of HTTP requests one scan may send, besides reading the pages of the site
 
   // Without SMTP_URL, development emails are written to data/outbox instead.
   smtpUrl: env.SMTP_URL || null,
   mailFrom: env.MAIL_FROM || 'ReconX <no-reply@localhost>',
   requireVerifiedEmail: flag(env.REQUIRE_VERIFIED_EMAIL, production),
+
+  // OWNER_CHECK=off is for demonstrations: the user's confirmation is then enough
+  // to run the owner modules. It never applies in production.
+  ownerCheck: production || flag(env.OWNER_CHECK, true),
 
   vulnFeeds: flag(env.VULN_FEEDS, true),
   nvdApiKey: env.NVD_API_KEY || null,

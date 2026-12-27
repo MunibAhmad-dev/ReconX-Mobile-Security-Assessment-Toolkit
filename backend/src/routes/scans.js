@@ -3,13 +3,16 @@ import { z } from 'zod';
 import { AppError } from '../errors.js';
 import { body } from '../middleware/index.js';
 import { MODULES } from '../scanner/modules.js';
-import { compareScans, createShare, deleteScans, details, findScan, listScans, setReviewed, startScan, stopScan, watchScan } from '../services/scans.js';
+import { compareScans, createShare, deleteScans, details, findScan, listScans, FINDING_STATUSES, startScan, stopScan, triageFinding, watchScan } from '../services/scans.js';
 import { gate, toCsv, writePdf } from '../services/report.js';
 import { planOf } from '../services/plans.js';
 
 const newScan = z.object({
   target: z.string().trim().min(1, 'Enter a target domain or URL').max(300),
   modules: z.array(z.enum(MODULES.map((m) => m.id))).min(1, 'Select at least one module'),
+  programId: z.uuid().nullish(),
+  // Address or path of the site's OpenAPI document, for the API endpoints module.
+  apiSpec: z.string().trim().max(500).refine((v) => /^(https?:\/\/|\/)/.test(v) && URL.canParse(v, 'https://example.com'), 'Enter an address such as /openapi.json').nullish(),
   authorized: z.literal(true, 'You must confirm that you are authorized to assess this target.'),
 });
 
@@ -43,8 +46,11 @@ export function scansRouter() {
     res.json({ scan: details(findScan(req.user.id, req.params.id)) });
   });
 
-  router.patch('/:id/findings/:finding', body(z.object({ reviewed: z.boolean() })), (req, res) => {
-    setReviewed(req.user.id, req.params.id, req.params.finding, req.body.reviewed);
+  router.patch('/:id/findings/:finding', body(z.object({
+    reviewed: z.boolean(), status: z.enum(FINDING_STATUSES), note: z.string().trim().max(4000),
+  }).partial()), (req, res) => {
+    const { reviewed, status = reviewed === undefined ? undefined : reviewed ? 'accepted' : 'new', note } = req.body;
+    triageFinding(req.user.id, req.params.id, req.params.finding, { status, note });
     res.status(204).end();
   });
 

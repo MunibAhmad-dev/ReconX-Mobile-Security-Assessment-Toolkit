@@ -35,7 +35,7 @@ try {
 
   let result;
   const query = new URLSearchParams({ fail_on: values['fail-on'], min_score: values['min-score'] });
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 160; i++) {
     result = await call('GET', `/${scan.id}/gate?${query}`);
     if (result.status !== 'running') break;
     await new Promise((r) => setTimeout(r, 3000));

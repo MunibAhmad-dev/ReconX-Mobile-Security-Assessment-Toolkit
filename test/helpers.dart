@@ -1,14 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:reconx/screens/plan_screen.dart';
 import 'package:reconx/theme/app_theme.dart';
 
-Widget wrap(Widget child) => MaterialApp(
-  theme: buildAppTheme(),
-  home: child,
-  routes: {'/plan': (_) => const PlanScreen()},
-);
+Widget wrap(Widget child) => MaterialApp(theme: buildAppTheme(), home: child);
 
 /// Use a typical phone screen (390 x 844 logical pixels).
 void usePhoneSize(WidgetTester tester) {

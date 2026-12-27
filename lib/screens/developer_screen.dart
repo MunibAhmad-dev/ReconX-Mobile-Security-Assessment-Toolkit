@@ -11,6 +11,7 @@ import '../widgets/glass_card.dart';
 import '../widgets/load_state.dart';
 import '../widgets/screen_body.dart';
 import '../widgets/severity_badge.dart';
+import 'plan_screen.dart';
 
 typedef _Data = ({List<ApiKey> keys, List<Webhook> webhooks, Plan plan});
 
@@ -173,7 +174,7 @@ class DeveloperScreen extends StatelessWidget {
         GradientButton(
           label: 'See plans',
           icon: Icons.workspace_premium_outlined,
-          onPressed: () => Navigator.of(context).pushNamed('/plan'),
+          onPressed: () => openPlans(context),
         ),
       ],
     ),

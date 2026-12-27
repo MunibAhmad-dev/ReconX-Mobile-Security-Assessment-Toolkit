@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { config } from './config.js';
@@ -176,8 +176,62 @@ const MIGRATIONS = [
     fetched_at TEXT NOT NULL
   );
   `,
+
+  // 2: bug bounty programs, triage and report drafts
+  `
+  ALTER TABLE users ADD COLUMN purpose TEXT;
+  ALTER TABLE users ADD COLUMN rules_accepted_at TEXT;
+
+  CREATE TABLE programs (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    platform TEXT NOT NULL,
+    policy_url TEXT NOT NULL,
+    in_scope TEXT NOT NULL,
+    out_of_scope TEXT NOT NULL,
+    automation TEXT NOT NULL,
+    max_rps INTEGER NOT NULL,
+    header_name TEXT,
+    header_value TEXT,
+    confirmed_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX programs_user ON programs(user_id);
+
+  ALTER TABLE scans ADD COLUMN program_id TEXT REFERENCES programs(id) ON DELETE SET NULL;
+  ALTER TABLE findings ADD COLUMN status TEXT NOT NULL DEFAULT 'new';
+  ALTER TABLE findings ADD COLUMN note TEXT NOT NULL DEFAULT '';
+  UPDATE findings SET status = 'accepted' WHERE reviewed_at IS NOT NULL;
+
+  CREATE TABLE submissions (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    program_id TEXT REFERENCES programs(id) ON DELETE SET NULL,
+    scan_id TEXT REFERENCES scans(id) ON DELETE SET NULL,
+    finding_id TEXT,
+    host TEXT NOT NULL,
+    title TEXT NOT NULL,
+    severity TEXT NOT NULL,
+    vrt TEXT,
+    priority INTEGER,
+    body TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'draft',
+    reference TEXT NOT NULL DEFAULT '',
+    reward INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX submissions_user ON submissions(user_id, updated_at DESC);
+  `,
 ];
 const { user_version: applied } = db.prepare('PRAGMA user_version').get();
+const inUse = db.prepare('SELECT 1 FROM users LIMIT 1').get();
+if (applied < MIGRATIONS.length && inUse && config.databaseFile !== ':memory:') {
+  // Keep a copy from before the upgrade, so it can always be undone.
+  const copy = `${config.databaseFile}.before-v${MIGRATIONS.length}`;
+  if (!existsSync(copy)) db.prepare('VACUUM INTO ?').run(copy);
+}
 for (let v = applied; v < MIGRATIONS.length; v++) {
   db.exec(`BEGIN; ${MIGRATIONS[v]}; PRAGMA user_version = ${v + 1}; COMMIT;`);
 }

@@ -7,9 +7,9 @@ import { AppError } from '../errors.js';
  * only displays them. Practice-site scans never count.
  */
 export const PLANS = [
-  { id: 'free', name: 'Free', scansPerMonth: 20, targets: 2, monitoring: ['weekly'], apiKeys: 0, webhooks: 0, whiteLabel: false },
-  { id: 'pro', name: 'Pro', scansPerMonth: 300, targets: 20, monitoring: ['daily', 'weekly'], apiKeys: 5, webhooks: 3, whiteLabel: false },
-  { id: 'business', name: 'Business', scansPerMonth: 3000, targets: 200, monitoring: ['daily', 'weekly'], apiKeys: 20, webhooks: 10, whiteLabel: true },
+  { id: 'free', name: 'Free', scansPerMonth: 20, pagesPerScan: 100, targets: 2, programs: 1, monitoring: ['weekly'], apiKeys: 0, webhooks: 0, whiteLabel: false },
+  { id: 'pro', name: 'Pro', scansPerMonth: 300, pagesPerScan: 300, targets: 20, programs: 15, monitoring: ['daily', 'weekly'], apiKeys: 5, webhooks: 3, whiteLabel: false },
+  { id: 'business', name: 'Business', scansPerMonth: 3000, pagesPerScan: 500, targets: 200, programs: 150, monitoring: ['daily', 'weekly'], apiKeys: 20, webhooks: 10, whiteLabel: true },
 ];
 
 /** The plan in force today. A paid plan that has ended counts as Free. */
@@ -39,18 +39,19 @@ export function requireRoom(userId, kind) {
   const [used, limit, noun] = {
     scans: () => [scansThisMonth(userId), plan.scansPerMonth, 'assessments per month'],
     targets: () => [count('targets', userId), plan.targets, 'saved targets'],
+    programs: () => [count('programs', userId), plan.programs, 'bug bounty programs'],
     apiKeys: () => [count('api_keys', userId), plan.apiKeys, 'API keys'],
     webhooks: () => [count('webhooks', userId), plan.webhooks, 'webhooks'],
   }[kind]();
   if (used < limit) return;
-  throw planError(limit ? `The ${plan.name} plan includes ${limit} ${noun}. Upgrade to add more.` : `The ${plan.name} plan does not include ${noun}. Upgrade to use them.`);
+  throw planError(limit ? `The ${plan.name} plan includes ${limit} ${limit === 1 ? noun.slice(0, -1) : noun}. Upgrade to add more.` : `The ${plan.name} plan does not include ${noun}. Upgrade to use them.`);
 }
 
 export function planOverview(user) {
   return {
     current: currentPlan(user).id,
     expiresAt: currentPlan(user).id === 'free' ? null : user.plan_expires_at,
-    usage: { scans: scansThisMonth(user.id), targets: count('targets', user.id), apiKeys: count('api_keys', user.id), webhooks: count('webhooks', user.id) },
+    usage: { scans: scansThisMonth(user.id), targets: count('targets', user.id), programs: count('programs', user.id), apiKeys: count('api_keys', user.id), webhooks: count('webhooks', user.id) },
     plans: PLANS.map((p) => ({ ...p, price: config.planPrices[p.id] ?? null })),
   };
 }

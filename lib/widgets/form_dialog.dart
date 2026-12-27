@@ -12,6 +12,8 @@ class DialogField {
   final bool secret;
   final TextInputType keyboardType;
   final Iterable<String>? autofillHints;
+  final String initial;
+  final int lines;
 
   const DialogField(
     this.label,
@@ -20,6 +22,8 @@ class DialogField {
     this.secret = false,
     this.keyboardType = TextInputType.text,
     this.autofillHints,
+    this.initial = '',
+    this.lines = 1,
   });
 }
 
@@ -64,7 +68,9 @@ class _FormDialog extends StatefulWidget {
 
 class _FormDialogState extends State<_FormDialog> {
   final _formKey = GlobalKey<FormState>();
-  late final _values = [for (final _ in widget.fields) TextEditingController()];
+  late final _values = [
+    for (final f in widget.fields) TextEditingController(text: f.initial),
+  ];
   bool _busy = false;
   String? _error;
 
@@ -116,6 +122,7 @@ class _FormDialogState extends State<_FormDialog> {
                 obscureText: f.secret,
                 keyboardType: f.keyboardType,
                 autofillHints: f.autofillHints,
+                lines: f.lines,
                 validator: f.validator,
               ),
             ],

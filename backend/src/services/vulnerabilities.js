@@ -47,6 +47,15 @@ async function cached(key, load) {
   return loading.get(key);
 }
 
+/** Ends at a full sentence if possible, otherwise at a whole word. */
+function shorten(text, max = 240) {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max);
+  const sentence = cut.match(/^.{80,}[.!?](?= )/)?.[0];
+  return sentence ?? `${cut.slice(0, cut.lastIndexOf(' '))}…`;
+}
+
 export function readOsv({ vulns = [] }, name, version, compare) {
   return vulns.filter((v) => !v.withdrawn).map((v) => {
     const events = v.affected.filter((a) => a.package?.name === name && a.package.ecosystem === 'npm').flatMap((a) => a.ranges ?? []).flatMap((r) => r.events);
@@ -54,7 +63,7 @@ export function readOsv({ vulns = [] }, name, version, compare) {
     return {
       id: v.aliases?.find((a) => a.startsWith('CVE-')) ?? v.id,
       severity: LEVEL[v.database_specific?.severity?.toLowerCase()] ?? 'medium', score: null,
-      summary: (v.summary ?? v.details ?? '').slice(0, 220), fixed: fixes[0] ?? null,
+      summary: shorten(v.summary ?? v.details ?? ''), fixed: fixes[0] ?? null,
     };
   });
 }
@@ -74,7 +83,7 @@ export function readNvd({ vulnerabilities = [] }, product, version) {
     const best = metric?.find((x) => x.type === 'Primary') ?? metric?.[0];
     return {
       id: c.id, severity: LEVEL[(best?.cvssData.baseSeverity ?? best?.baseSeverity ?? 'medium').toLowerCase()] ?? 'low', score: best?.cvssData.baseScore ?? null,
-      summary: (c.descriptions.find((d) => d.lang === 'en')?.value ?? '').replace(/\s+/g, ' ').slice(0, 220), fixed: fixes[0] ?? null,
+      summary: shorten(c.descriptions.find((d) => d.lang === 'en')?.value ?? ''), fixed: fixes[0] ?? null,
     };
   });
 }

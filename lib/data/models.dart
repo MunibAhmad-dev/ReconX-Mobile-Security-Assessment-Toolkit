@@ -49,6 +49,9 @@ class UserProfile {
   /// free, pro or business
   final String plan;
 
+  /// True once the user has accepted the rules of use.
+  final bool rulesAccepted;
+
   const UserProfile({
     required this.name,
     required this.email,
@@ -57,6 +60,7 @@ class UserProfile {
     this.emailAlerts = true,
     this.twoFactor = false,
     this.plan = 'free',
+    this.rulesAccepted = false,
   });
 
   factory UserProfile.fromJson(Json j) => UserProfile(
@@ -67,6 +71,7 @@ class UserProfile {
     emailAlerts: j['emailAlerts'] ?? true,
     twoFactor: j['twoFactor'] ?? false,
     plan: j['plan'] ?? 'free',
+    rulesAccepted: j['rulesAccepted'] ?? false,
   );
 
   Json toJson() => {
@@ -77,6 +82,7 @@ class UserProfile {
     'emailAlerts': emailAlerts,
     'twoFactor': twoFactor,
     'plan': plan,
+    'rulesAccepted': rulesAccepted,
   };
 
   String get firstName => name.trim().split(' ').first;
@@ -108,7 +114,11 @@ class Assessment {
   final Map<Severity, int> counts;
   final DateTime createdAt;
 
+  /// The bug bounty program this was run for, if any.
+  final String? programId;
+
   const Assessment({
+    this.programId,
     required this.id,
     required this.number,
     required this.domain,
@@ -135,6 +145,7 @@ class Assessment {
         _severity(e.key): e.value as int,
     },
     createdAt: DateTime.parse(j['createdAt']),
+    programId: j['programId'],
   );
 
   bool get isComplete => status == 'complete';
@@ -209,7 +220,8 @@ class Vulnerability {
   String get risk => [
     if (exploited) 'Used in real attacks',
     if ((likelihood ?? 0) >= 0.01)
-      '${(likelihood! * 100).round()}% likely to be used within 30 days',
+      '${likelihood! > 0.99 ? 'over 99' : (likelihood! * 100).round()}% '
+          'likely to be used within 30 days',
   ].join(' · ');
 }
 
@@ -228,6 +240,14 @@ class Finding {
   /// Ready-to-copy fixes, e.g. {'nginx': 'server_tokens off;'}.
   final Map<String, String> fixes;
   final bool reviewed;
+
+  /// Decision of the user, one of [findingStatuses].
+  final String status;
+  final String note;
+
+  /// Usual bug bounty rating, e.g. "… > Subdomain Takeover" and 3 for P3.
+  final String? ratingName;
+  final int? ratingPriority;
   final List<Vulnerability> vulnerabilities;
 
   const Finding({
@@ -243,6 +263,10 @@ class Finding {
     required this.verifySteps,
     this.fixes = const {},
     this.reviewed = false,
+    this.status = 'new',
+    this.note = '',
+    this.ratingName,
+    this.ratingPriority,
     this.vulnerabilities = const [],
   });
 
@@ -259,9 +283,182 @@ class Finding {
     verifySteps: (j['verifySteps'] as List).cast<String>(),
     fixes: ((j['fixes'] as Map?) ?? const {}).cast<String, String>(),
     reviewed: j['reviewed'] ?? false,
+    status: j['status'] ?? 'new',
+    note: j['note'] ?? '',
+    ratingName: j['rating']?['name'],
+    ratingPriority: j['rating']?['priority'],
     vulnerabilities: _objects(j['vulnerabilities'])
         .map(Vulnerability.fromJson)
         .toList(),
+  );
+}
+
+/// What a user can decide about a finding, with the label shown for it.
+const findingStatuses = {
+  'new': 'New',
+  'confirmed': 'Confirmed',
+  'reported': 'Reported',
+  'fixed': 'Fixed',
+  'accepted': 'No action needed',
+  'false_positive': 'False positive',
+};
+
+/// Bug bounty platforms the server accepts.
+const platforms = {
+  'bugcrowd': 'Bugcrowd',
+  'hackerone': 'HackerOne',
+  'intigriti': 'Intigriti',
+  'yeswehack': 'YesWeHack',
+  'own': 'Company program',
+};
+
+/// A bug bounty program with the scope the server enforces.
+class Program {
+  final String id;
+  final String name;
+  final String platform;
+  final String policyUrl;
+  final List<String> inScope;
+  final List<String> outOfScope;
+
+  /// Whether the program rules allow automated scanning.
+  final bool automation;
+  final int maxRps;
+  final String headerName;
+  final String headerValue;
+  final int scans;
+  final int reports;
+
+  const Program({
+    this.id = '',
+    required this.name,
+    required this.platform,
+    required this.policyUrl,
+    required this.inScope,
+    required this.outOfScope,
+    required this.automation,
+    required this.maxRps,
+    this.headerName = '',
+    this.headerValue = '',
+    this.scans = 0,
+    this.reports = 0,
+  });
+
+  factory Program.fromJson(Json j) => Program(
+    id: j['id'],
+    name: j['name'],
+    platform: j['platform'],
+    policyUrl: j['policyUrl'],
+    inScope: (j['inScope'] as List).cast<String>(),
+    outOfScope: (j['outOfScope'] as List).cast<String>(),
+    automation: j['automation'],
+    maxRps: j['maxRps'],
+    headerName: j['headerName'] ?? '',
+    headerValue: j['headerValue'] ?? '',
+    scans: j['scans'],
+    reports: j['reports'],
+  );
+
+  Json toJson() => {
+    'name': name,
+    'platform': platform,
+    'policyUrl': policyUrl,
+    'inScope': inScope,
+    'outOfScope': outOfScope,
+    'automation': automation,
+    'maxRps': maxRps,
+    'headerName': headerName,
+    'headerValue': headerValue,
+  };
+}
+
+/// Progress of a bug report, with the label shown for it.
+const reportStatuses = {
+  'draft': 'Draft',
+  'submitted': 'Submitted',
+  'accepted': 'Accepted',
+  'resolved': 'Resolved',
+  'duplicate': 'Duplicate',
+  'rejected': 'Rejected',
+};
+
+/// A bug report the user writes here and submits on the platform.
+class BugReport {
+  final String id;
+  final String title;
+  final String host;
+  final String? programName;
+  final Severity severity;
+  final String? ratingName;
+  final int? priority;
+  final String body;
+  final String status;
+  final String reference;
+  final int reward;
+  final DateTime updatedAt;
+
+  /// Points to check before submitting: whether it is fine, and why.
+  final List<(bool, String)> review;
+
+  const BugReport({
+    required this.id,
+    required this.title,
+    required this.host,
+    required this.programName,
+    required this.severity,
+    required this.ratingName,
+    required this.priority,
+    required this.body,
+    required this.status,
+    required this.reference,
+    required this.reward,
+    required this.updatedAt,
+    required this.review,
+  });
+
+  factory BugReport.fromJson(Json j) => BugReport(
+    id: j['id'],
+    title: j['title'],
+    host: j['host'],
+    programName: j['programName'],
+    severity: _severity(j['severity']),
+    ratingName: j['vrt'],
+    priority: j['priority'],
+    body: j['body'],
+    status: j['status'],
+    reference: j['reference'],
+    reward: j['reward'],
+    updatedAt: DateTime.parse(j['updatedAt']),
+    review: [
+      for (final p in _objects(j['review']))
+        (p['ok'] as bool, p['text'] as String),
+    ],
+  );
+}
+
+class BugReports {
+  final List<BugReport> items;
+  final int open;
+  final int accepted;
+  final int rewards;
+
+  /// Accepted reports in percent of all decided ones; null before the first.
+  final int? acceptance;
+
+  const BugReports(
+    this.items,
+    this.open,
+    this.accepted,
+    this.rewards,
+    this.acceptance,
+  );
+
+  factory BugReports.fromJson(Json j) => BugReports(
+    _objects(j['submissions']).map(BugReport.fromJson).toList(),
+    j['stats']['open'],
+    j['stats']['accepted'],
+    j['stats']['rewards'],
+    j['stats']['acceptance'],
   );
 }
 
@@ -386,7 +583,9 @@ class Plan {
   /// Set by the operator of the server; null when no price is published.
   final String? price;
   final int scansPerMonth;
+  final int pagesPerScan;
   final int targets;
+  final int programs;
   final bool dailyMonitoring;
   final int apiKeys;
   final int webhooks;
@@ -397,7 +596,9 @@ class Plan {
     required this.name,
     required this.price,
     required this.scansPerMonth,
+    required this.pagesPerScan,
     required this.targets,
+    required this.programs,
     required this.dailyMonitoring,
     required this.apiKeys,
     required this.webhooks,
@@ -409,7 +610,9 @@ class Plan {
     name: j['name'],
     price: j['price'],
     scansPerMonth: j['scansPerMonth'],
+    pagesPerScan: j['pagesPerScan'],
     targets: j['targets'],
+    programs: j['programs'],
     dailyMonitoring: (j['monitoring'] as List).contains('daily'),
     apiKeys: j['apiKeys'],
     webhooks: j['webhooks'],
@@ -435,6 +638,32 @@ class PlanOverview {
     _objects(j['plans']).map(Plan.fromJson).toList(),
     (j['usage'] as Map).cast<String, int>(),
   );
+}
+
+/// One module and everything it looks for.
+class ModuleChecks {
+  final String id;
+  final String title;
+  final bool ownerOnly;
+  final List<({String title, Severity severity})> checks;
+
+  ModuleChecks.fromJson(Json j)
+    : id = j['id'],
+      title = j['title'],
+      ownerOnly = j['ownerOnly'],
+      checks = [
+        for (final c in _objects(j['checks']))
+          (title: c['title'] as String, severity: _severity(c['severity'])),
+      ];
+}
+
+class CheckList {
+  final int total;
+  final List<ModuleChecks> modules;
+
+  CheckList.fromJson(Json j)
+    : total = j['total'],
+      modules = _objects(j['modules']).map(ModuleChecks.fromJson).toList();
 }
 
 class ApiKey {
@@ -644,6 +873,11 @@ class ActivityEntry {
     'account.2fa_off' => 'Two-factor turned off',
     'account.recovery_code_used' => 'Recovery code used',
     'plan.changed' => 'Plan changed',
+    'program.added' => 'Program added',
+    'program.changed' => 'Program changed',
+    'program.removed' => 'Program removed',
+    'report.drafted' => 'Bug report drafted',
+    'report.status' => 'Bug report updated',
     'key.created' => 'API key created',
     'key.deleted' => 'API key deleted',
     'webhook.added' => 'Webhook added',

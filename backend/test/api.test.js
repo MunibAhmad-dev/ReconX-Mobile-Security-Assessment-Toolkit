@@ -104,8 +104,9 @@ test('full flow: insecure site, fixed site, comparison, review, report and share
   assert.ok(!JSON.stringify(bad).includes('not-a-real-password'), 'file contents are never stored');
   assert.ok(!JSON.stringify(bad).includes('AKIAIOSFODNN7EXAMPLE'), 'found keys are never stored');
   assert.equal(bad.owasp.find((o) => o.id === 'A03').status, 'issues');
+  assert.equal(bad.owasp.find((o) => o.id === 'A04').status, 'manual', 'TLS is not tested on localhost');
   assert.equal(bad.owasp.find((o) => o.id === 'A06').status, 'manual', 'never claims to have tested design');
-  assert.ok(bad.requests <= 45);
+  assert.ok(bad.requests <= 45 + 100 + 60, `${bad.requests} requests`);
 
   const good = await scan('localhost:4191', ALL, token);
   assert.equal(good.score, 100, JSON.stringify(good.findings));

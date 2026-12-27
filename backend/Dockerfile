@@ -4,6 +4,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
 COPY src ./src
+COPY scripts ./scripts
 RUN mkdir /data && chown node:node /data
 VOLUME /data
 USER node

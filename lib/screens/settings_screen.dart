@@ -282,7 +282,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const ModuleRow(
                 icon: Icons.timer_outlined,
                 title: 'Request rate limits',
-                subtitle: 'At most 45 requests per assessment',
+                subtitle: 'At most 5 pages per second, up to your plan limit',
                 trailing: SeverityBadge('On', severity: Severity.pass),
               ),
               ModuleRow(

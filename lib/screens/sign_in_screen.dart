@@ -13,6 +13,7 @@ import '../widgets/load_state.dart';
 import '../widgets/screen_body.dart';
 import 'main_shell.dart';
 import 'security_screen.dart';
+import 'setup_screen.dart';
 
 /// Sign in / create account form.
 ///
@@ -96,7 +97,10 @@ class _SignInScreenState extends State<SignInScreen> {
     // 3. Open the app and clear the back stack.
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const MainShell()),
+      MaterialPageRoute(
+        builder: (_) =>
+            _createAccount ? const SetupScreen() : const MainShell(),
+      ),
       (route) => false,
     );
     messenger.showSnackBar(

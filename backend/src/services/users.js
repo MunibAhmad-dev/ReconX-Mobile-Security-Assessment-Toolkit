@@ -29,7 +29,7 @@ export const passwordMatches = (user, password) => verifyPassword(password, user
 export const publicUser = (u) => ({
   id: u.id, name: u.name, email: u.email, organization: u.organization, createdAt: u.created_at,
   emailVerified: !!u.email_verified_at, emailAlerts: !!u.email_alerts, twoFactor: !!u.totp_enabled,
-  plan: currentPlan(u).id,
+  plan: currentPlan(u).id, purpose: u.purpose, rulesAccepted: !!u.rules_accepted_at,
 });
 
 const emailTaken = () =>
@@ -56,13 +56,13 @@ export async function checkLogin(email, password) {
   return user;
 }
 
-export function updateUser(user, { name = user.name, email = user.email, organization = user.organization, emailAlerts = !!user.email_alerts }) {
+export function updateUser(user, { name = user.name, email = user.email, organization = user.organization, emailAlerts = !!user.email_alerts, purpose = user.purpose, rulesAccepted }) {
   const other = findByEmail(email);
   if (other && other.id !== user.id) throw emailTaken();
   // A new address has to be verified again.
   const verified = email === user.email ? user.email_verified_at : null;
-  sql('UPDATE users SET name = ?, email = ?, organization = ?, email_alerts = ?, email_verified_at = ? WHERE id = ?')
-    .run(name, email, organization, emailAlerts ? 1 : 0, verified, user.id);
+  sql('UPDATE users SET name = ?, email = ?, organization = ?, email_alerts = ?, email_verified_at = ?, purpose = ?, rules_accepted_at = ? WHERE id = ?')
+    .run(name, email, organization, emailAlerts ? 1 : 0, verified, purpose, user.rules_accepted_at ?? (rulesAccepted ? now() : null), user.id);
   return findUser(user.id);
 }
 

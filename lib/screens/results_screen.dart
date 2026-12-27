@@ -15,6 +15,7 @@ import '../widgets/screen_body.dart';
 import '../widgets/severity_badge.dart';
 import 'finding_detail_screen.dart';
 import 'report_screen.dart';
+import 'coverage_section.dart';
 import 'result_sections.dart';
 
 /// 06 · Assessment results — score, areas, severity counts, findings and the
@@ -170,7 +171,7 @@ class _ResultsViewState extends State<_ResultsView> {
         const SizedBox(height: AppSpacing.lg),
 
         PillTabs(
-          tabs: const ['Findings', 'DNS', 'Web', 'Tech'],
+          tabs: const ['Findings', 'Pages', 'DNS', 'Web', 'Tech'],
           selected: _tab,
           onChanged: (i) => setState(() => _tab = i),
         ),
@@ -181,8 +182,9 @@ class _ResultsViewState extends State<_ResultsView> {
             key: ValueKey((_tab, _filter)),
             child: switch (_tab) {
               0 => _findings(),
-              1 => DnsSection(widget.data.sections),
-              2 => WebSection(widget.data.sections),
+              1 => CoverageSection(widget.data.sections),
+              2 => DnsSection(widget.data.sections),
+              3 => WebSection(widget.data.sections),
               _ => TechSection(widget.data.sections),
             },
           ),

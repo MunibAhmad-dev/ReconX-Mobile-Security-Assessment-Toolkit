@@ -99,7 +99,7 @@ export function authRouter() {
   // ── Signed-in account ──────────────────────────────────────
   router.get('/me', auth, (req, res) => res.json({ user: publicUser(req.user) }));
 
-  router.patch('/me', auth, body(z.object({ name, email, organization, emailAlerts: z.boolean() }).partial()), (req, res) => {
+  router.patch('/me', auth, body(z.object({ name, email, organization, emailAlerts: z.boolean(), purpose: z.enum(['owner', 'hunter', 'learner']), rulesAccepted: z.literal(true) }).partial()), (req, res) => {
     const user = updateUser(req.user, req.body);
     audit(user.id, 'account.updated');
     res.json({ user: publicUser(user) });

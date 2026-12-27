@@ -186,7 +186,7 @@ class _ReportScreenState extends State<ReportScreen> {
                         SeverityBadge(
                           switch (o.status) {
                             'issues' => '${o.findings} to fix',
-                            'clear' => 'Clear',
+                            'clear' => 'None found',
                             _ => 'Manual',
                           },
                           severity: switch (o.status) {
@@ -200,8 +200,8 @@ class _ReportScreenState extends State<ReportScreen> {
                   ),
                 const SizedBox(height: 6),
                 Text(
-                  'Clear means these checks found nothing. Manual categories '
-                  'cannot be judged from outside and need a human tester.',
+                  'None found means these checks saw no problem, not that there is '
+                  'none. Manual categories need a human tester.',
                   style: AppText.itemSub,
                 ),
               ],

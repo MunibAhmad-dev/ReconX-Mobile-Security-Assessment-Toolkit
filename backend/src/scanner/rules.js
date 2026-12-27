@@ -282,6 +282,230 @@ export const RULES = {
     recommendation: 'Do not publish source maps, or upload them only to your error-tracking service.',
     fixes: denyNginx('\\.map$'), verify: ['Open the .map address and confirm it returns 404.'],
   },
+  'hsts-subdomains': {
+    category: 'headers', severity: 'info', ref: 'CWE-319', title: "HTTPS is not enforced on subdomains", affected: "Strict-Transport-Security header",
+    detail: "The header protects this host only. Subdomains can still be opened without encryption.",
+    recommendation: "Add includeSubDomains after checking that every subdomain supports HTTPS.",
+    fixes: header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains'),
+    verify: ["Check that the header contains includeSubDomains.", 'Re-run the Security headers module.'],
+  },
+  'csp-base': {
+    category: 'headers', severity: 'info', ref: 'CWE-693', title: "Content-Security-Policy does not restrict base-uri", affected: "Content-Security-Policy header",
+    detail: "A policy without base-uri lets injected code change where relative links and scripts are loaded from.",
+    recommendation: "Add base-uri 'self' to the policy.",
+    fixes: header('Content-Security-Policy', CSP),
+    verify: ["Check that the policy contains base-uri.", 'Re-run the Security headers module.'],
+  },
+  'coop-missing': {
+    category: 'headers', severity: 'info', ref: 'CWE-693', title: "Missing Cross-Origin-Opener-Policy", affected: "Cross-Origin-Opener-Policy header",
+    detail: "Pages from other sites that open this one in a new window keep a connection to it.",
+    recommendation: "Send same-origin, or same-origin-allow-popups if you use sign-in windows of other services.",
+    fixes: header('Cross-Origin-Opener-Policy', 'same-origin'),
+    verify: ["Check that the header is returned.", 'Re-run the Security headers module.'],
+  },
+  'referrer-unsafe': {
+    category: 'headers', severity: 'low', ref: 'CWE-200', title: "Full addresses are sent to other sites", affected: "Referrer-Policy header",
+    detail: "The policy unsafe-url sends the complete address of your pages, including anything after the question mark, to every linked site.",
+    recommendation: "Use strict-origin-when-cross-origin.",
+    fixes: header('Referrer-Policy', 'strict-origin-when-cross-origin'),
+    verify: ["Check the new header value.", 'Re-run the Security headers module.'],
+  },
+  'xss-filter-old': {
+    category: 'headers', severity: 'info', ref: 'CWE-693', title: "Outdated X-XSS-Protection header", affected: "X-XSS-Protection header",
+    detail: "Browsers removed this filter because it could itself be misused. It gives no protection today.",
+    recommendation: "Remove the header, or set it to 0, and rely on a Content-Security-Policy.",
+    fixes: header('X-XSS-Protection', '0'),
+    verify: ["Check that the header is gone or set to 0.", 'Re-run the Security headers module.'],
+  },
+  'cookie-cached': {
+    category: 'headers', severity: 'medium', ref: 'CWE-524', title: "Personal page may be stored by shared caches", affected: "Cache-Control header",
+    detail: "The page sets a cookie and also allows public caches to store it. One visitor could receive the page or session of another.",
+    recommendation: "Send Cache-Control: private, no-store on pages that set cookies.",
+    fixes: header('Cache-Control', 'private, no-store'),
+    verify: ["Check the Cache-Control header of the page.", 'Re-run the Security headers module.'],
+  },
+  'debug-header': {
+    category: 'headers', severity: 'medium', ref: 'CWE-489', title: "Debug mode is visible in the headers", affected: "X-Debug-Token header",
+    detail: "The framework sends debugging information to every visitor. The linked debug pages can show settings and past requests.",
+    recommendation: "Turn off debug mode on the public server.",
+    fixes: { shell: 'APP_ENV=prod APP_DEBUG=0' },
+    verify: ["Check that no X-Debug header is returned.", 'Re-run the Security headers module.'],
+  },
+  'ns-single': {
+    category: 'dns', severity: 'low', ref: 'CWE-1391', title: "Only one name server", affected: "DNS NS record",
+    detail: "If this one server fails, the website and email of the domain cannot be reached.",
+    recommendation: "Use at least two name servers on different networks.",
+    fixes: { dns: 'example.com. NS ns1.provider.com.\nexample.com. NS ns2.provider.com.' },
+    verify: ["Look up the NS records again.", 'Re-run the DNS & email security module.'],
+  },
+  'spf-multiple': {
+    category: 'dns', severity: 'medium', ref: 'CWE-290', title: "More than one SPF record", affected: "DNS TXT record",
+    detail: "Mail servers treat several SPF records as an error, so none of them protects the domain.",
+    recommendation: "Merge all senders into one record.",
+    fixes: { dns: 'v=spf1 include:_spf.first.com include:_spf.second.com -all' },
+    verify: ["Check that only one v=spf1 record is left.", 'Re-run the DNS & email security module.'],
+  },
+  'spf-ptr': {
+    category: 'dns', severity: 'info', ref: 'CWE-290', title: "SPF record uses the retired ptr rule", affected: "DNS TXT record",
+    detail: "The SPF standard says that ptr should no longer be used. It is slow and some mail servers ignore it.",
+    recommendation: "Replace ptr with ip4, ip6 or include.",
+    fixes: { dns: 'v=spf1 ip4:203.0.113.10 -all' },
+    verify: ["Check that the record has no ptr.", 'Re-run the DNS & email security module.'],
+  },
+  'dmarc-partial': {
+    category: 'dns', severity: 'low', ref: 'CWE-290', title: "DMARC covers only part of the email", affected: "_dmarc DNS record",
+    detail: "With pct below 100, some forged messages are still delivered.",
+    recommendation: "Remove pct, or set it to 100.",
+    fixes: { dns: '_dmarc TXT "v=DMARC1; p=reject; rua=mailto:dmarc@example.com"' },
+    verify: ["Look up the _dmarc record again.", 'Re-run the DNS & email security module.'],
+  },
+  'dmarc-subdomains': {
+    category: 'dns', severity: 'low', ref: 'CWE-290', title: "DMARC does not protect subdomains", affected: "_dmarc DNS record",
+    detail: "The policy for subdomains is none, so messages from invented subdomains are still delivered.",
+    recommendation: "Remove sp=none, or set it to quarantine or reject.",
+    fixes: { dns: '_dmarc TXT "v=DMARC1; p=reject; sp=reject"' },
+    verify: ["Look up the _dmarc record again.", 'Re-run the DNS & email security module.'],
+  },
+  'dmarc-no-reports': {
+    category: 'dns', severity: 'info', ref: 'CWE-778', title: "DMARC reports are not collected", affected: "_dmarc DNS record",
+    detail: "Without a report address you cannot see who sends email in your name.",
+    recommendation: "Add rua with an address that you read.",
+    fixes: { dns: '_dmarc TXT "v=DMARC1; p=reject; rua=mailto:dmarc@example.com"' },
+    verify: ["Look up the _dmarc record again.", 'Re-run the DNS & email security module.'],
+  },
+  'tlsrpt-missing': {
+    category: 'dns', severity: 'info', ref: 'CWE-778', title: "Failed email encryption is not reported", affected: "_smtp._tls DNS record",
+    detail: "Without this record you do not learn when other servers cannot send you encrypted email.",
+    recommendation: "Publish a TLS reporting record.",
+    fixes: { dns: '_smtp._tls TXT "v=TLSRPTv1; rua=mailto:tls@example.com"' },
+    verify: ["Look up the _smtp._tls record again.", 'Re-run the DNS & email security module.'],
+  },
+  'securitytxt-missing': {
+    category: 'dns', severity: 'info', ref: 'CWE-1059', title: "No security contact is published", affected: "/.well-known/security.txt",
+    detail: "People who find a problem on the site do not know whom to tell.",
+    recommendation: "Publish a security.txt file with a contact and an expiry date.",
+    fixes: { text: 'Contact: mailto:security@example.com\nExpires: 2027-12-31T23:59:00Z' },
+    verify: ["Open /.well-known/security.txt.", 'Re-run the DNS & email security module.'],
+  },
+  'securitytxt-expired': {
+    category: 'dns', severity: 'low', ref: 'CWE-1059', title: "The security contact file has expired", affected: "/.well-known/security.txt",
+    detail: "The date in the file has passed, so readers cannot trust the contact in it.",
+    recommendation: "Check the contact and set a new expiry date.",
+    fixes: { text: 'Expires: 2027-12-31T23:59:00Z' },
+    verify: ["Check the date in /.well-known/security.txt.", 'Re-run the DNS & email security module.'],
+  },
+  'tls-name': {
+    category: 'tls', severity: 'high', ref: 'CWE-297', title: "TLS certificate belongs to another name", affected: "TLS certificate",
+    detail: "Browsers show a full-page warning because the certificate was not issued for this address.",
+    recommendation: "Issue a certificate that contains this host name.",
+    fixes: { shell: 'sudo certbot --nginx -d yourdomain.com -d www.yourdomain.com' },
+    verify: ["Open the site and check that there is no warning.", 'Re-run the TLS certificate module.'],
+  },
+  'tls-old-signature': {
+    category: 'tls', severity: 'high', ref: 'CWE-328', title: "TLS certificate uses an outdated signature", affected: "TLS certificate",
+    detail: "SHA-1 and MD5 signatures can be forged. Browsers no longer accept them.",
+    recommendation: "Issue a new certificate. Every current authority uses SHA-256 or better.",
+    fixes: { shell: 'sudo certbot renew --force-renewal' },
+    verify: ["Check the signature in the certificate viewer.", 'Re-run the TLS certificate module.'],
+  },
+  'tls-no-forward-secrecy': {
+    category: 'tls', severity: 'low', ref: 'CWE-326', title: "Recorded traffic can be decrypted later", affected: "TLS configuration",
+    detail: "The chosen cipher has no forward secrecy. If the server key is ever stolen, old recordings can be read.",
+    recommendation: "Prefer ECDHE ciphers, or allow only TLS 1.3.",
+    fixes: { nginx: 'ssl_protocols TLSv1.2 TLSv1.3;\nssl_ciphers ECDHE+AESGCM:ECDHE+CHACHA20;' },
+    verify: ["Check that the cipher name starts with ECDHE or TLS_.", 'Re-run the TLS certificate module.'],
+  },
+  'tls-no-13': {
+    category: 'tls', severity: 'info', ref: 'CWE-326', title: "TLS 1.3 is not supported", affected: "TLS configuration",
+    detail: "TLS 1.3 is faster and leaves out all old, weak options.",
+    recommendation: "Turn on TLS 1.3 next to TLS 1.2.",
+    fixes: { nginx: 'ssl_protocols TLSv1.2 TLSv1.3;' },
+    verify: ["Check that the protocol is TLSv1.3.", 'Re-run the TLS certificate module.'],
+  },
+  'password-in-url': {
+    category: 'exposure', severity: 'medium', ref: 'CWE-598', title: "Password form puts the password in the address", affected: "Page form",
+    detail: "The form uses the GET method, so the password ends up in the browser history and in server logs.",
+    recommendation: "Send the form with method=\"post\".",
+    fixes: { html: '<form method="post" action="/login">' },
+    verify: ["Submit the form and check that the address contains no password.", 'Re-run the Page code & secrets module.'],
+  },
+  'internal-address': {
+    category: 'exposure', severity: 'low', ref: 'CWE-200', title: "Internal address in public code", affected: "Page source",
+    detail: "The code names a private network address. It reveals how the internal network is built, and the link does not work for visitors.",
+    recommendation: "Replace it with a public address, or remove it from the public code.",
+    fixes: { text: 'Use a setting that is filled in when the site is built.' },
+    verify: ["Search the public code for the listed address.", 'Re-run the Page code & secrets module.'],
+  },
+  'debug-mode': {
+    category: 'exposure', severity: 'high', ref: 'CWE-489', title: "Framework debug mode is on", affected: "Page",
+    detail: "Debug pages show source code, settings and sometimes passwords to every visitor.",
+    recommendation: "Turn off debug mode on the public server.",
+    fixes: { django: 'DEBUG = False', laravel: 'APP_DEBUG=false' },
+    verify: ["Open a page that does not exist and check that a plain error page appears.", 'Re-run the All pages module.'],
+  },
+  'exp-key': {
+    category: 'exposure', severity: 'critical', ref: 'CWE-538', title: "Private key or login file is public", affected: "Key file",
+    detail: "Anyone can download this file and may use it to sign in to your systems.",
+    recommendation: "Remove the file, then replace every key and password in it. Assume it was already copied.",
+    fixes: denyNginx('/(\\.ssh|\\.aws|\\.npmrc|\\.htpasswd|id_rsa)'),
+    verify: ["Open the address and check for 403 or 404.", 'Re-run the Exposed files module.'],
+  },
+  'exp-tool': {
+    category: 'exposure', severity: 'high', ref: 'CWE-489', title: "Administration tool is public", affected: "Tool",
+    detail: "A database or debugging tool can be opened by anyone. These tools are a favourite target of attackers.",
+    recommendation: "Remove the tool from the public server, or allow it only from your own network.",
+    fixes: { nginx: 'location = /adminer.php { allow 203.0.113.10; deny all; }' },
+    verify: ["Open the address and check for 403 or 404.", 'Re-run the Exposed files module.'],
+  },
+  'api-open-writes': {
+    category: 'exposure', severity: 'info', ref: 'CWE-306', title: "Write endpoints are documented without sign-in", affected: "API description",
+    detail: "According to the API description, these addresses can change data without signing in. ReconX did not call them.",
+    recommendation: "Check them by hand. If they need sign-in, say so in the API description.",
+    fixes: { json: '"security": [{ "login": [] }]' },
+    verify: ["Read the API description again.", 'Re-run the API endpoints module.'],
+  },
+  'api-no-auth': {
+    category: 'exposure', severity: 'high', ref: 'CWE-306', title: 'API answers without sign-in', affected: 'API',
+    detail: 'The API description says that these addresses need sign-in, but they gave a normal answer to a visitor who was not signed in. Private data may be readable by anyone.',
+    recommendation: 'Check the login on the server for every one of these addresses, before any data is read. If an address is meant to be public, say so in the API description.',
+    fixes: { express: "app.use('/api', requireLogin); // before the routes" },
+    verify: ['Open a listed address in a private window: it must answer 401 or 403.', 'Re-run the API endpoints module.'],
+  },
+  'api-errors': {
+    category: 'exposure', severity: 'medium', ref: 'CWE-209', title: 'API shows internal error messages', affected: 'API',
+    detail: 'Error messages written for developers reveal file paths, software and database details.',
+    recommendation: 'Answer with a short, general message and write the details to a log on the server.',
+    fixes: { express: "app.use((err, req, res, next) => {\n  console.error(err);\n  res.status(500).json({ error: 'Something went wrong' });\n});" },
+    verify: ['Call the listed addresses and check that no technical details appear.', 'Re-run the API endpoints module.'],
+  },
+  'api-server-error': {
+    category: 'exposure', severity: 'low', ref: 'CWE-755', title: 'API answers with a server error', affected: 'API',
+    detail: 'These documented addresses fail on the server when they are called as described.',
+    recommendation: 'Look up the errors in the server log and fix the cause.',
+    fixes: { shell: 'sudo journalctl -u your-api -n 100' },
+    verify: ['Call the listed addresses and check that they work.', 'Re-run the API endpoints module.'],
+  },
+  'page-errors': {
+    category: 'exposure', severity: 'medium', ref: 'CWE-209', title: 'Pages show internal error messages', affected: 'Page',
+    detail: 'Error messages written for developers reveal file paths, software and database details. They help an attacker and confuse visitors.',
+    recommendation: 'Show visitors a short, general error page and write the details to a log on the server.',
+    fixes: { php: 'display_errors = Off\nlog_errors = On', express: "app.use((err, req, res, next) => {\n  console.error(err);\n  res.status(500).send('Something went wrong');\n});" },
+    verify: ['Open the listed pages and check that no technical details appear.', 'Re-run the All pages module.'],
+  },
+  'page-server-error': {
+    category: 'exposure', severity: 'low', ref: 'CWE-755', title: 'Pages answer with a server error', affected: 'Page',
+    detail: 'These pages are linked on the site but fail on the server. Unhandled errors can hide a bug that others may use.',
+    recommendation: 'Look up the errors in the server log, fix the cause, and remove links to pages that no longer exist.',
+    fixes: { shell: 'sudo tail -n 100 /var/log/nginx/error.log' },
+    verify: ['Open the listed pages and check that they load.', 'Re-run the All pages module.'],
+  },
+  'page-listing': {
+    category: 'exposure', severity: 'medium', ref: 'CWE-548', title: 'Folder contents are listed publicly', affected: 'Folder',
+    detail: 'The server shows a list of all files in the folder. Visitors can find files that were never meant to be seen.',
+    recommendation: 'Turn off directory listing.',
+    fixes: { nginx: 'autoindex off;', apache: 'Options -Indexes' },
+    verify: ['Open the folder and check that the file list is gone.', 'Re-run the All pages module.'],
+  },
   'form-insecure': {
     category: 'tls', severity: 'high', ref: 'CWE-319', title: 'Form sends data without encryption', affected: 'Home page form',
     detail: 'What visitors type into this form can be read by anyone on the same network.',
@@ -309,11 +533,11 @@ export const CATEGORIES = {
 const ORDER = ['critical', 'high', 'medium', 'low', 'info'];
 
 /** Turns { rule, evidence, key?, …overrides } into the finding stored and shown. */
-export function buildFinding({ rule, key, evidence, module, ...override }) {
+export function buildFinding({ rule, key, evidence, module, inside, ...override }) {
   const { category, severity, ref, title, affected, detail, recommendation, fixes, verify, vulnerabilities } = { ...RULES[rule], ...override };
   return {
     id: key ? `${rule}:${key}` : rule,
-    module, category: CATEGORIES[category], severity, reference: ref, title, affected, detail, evidence, recommendation, fixes,
+    module, category: CATEGORIES[category], severity, reference: ref, title: inside ? `${title} (inner pages)` : title, affected, detail, evidence, recommendation, fixes,
     verifySteps: verify, ...(vulnerabilities && { vulnerabilities }),
   };
 }
@@ -325,11 +549,12 @@ const OWASP = {
   A09: 'Security Logging and Alerting Failures', A10: 'Mishandling of Exceptional Conditions',
 };
 const OWASP_RULES = {
-  A01: ['exp-env', 'exp-git', 'exp-backup', 'exp-config', 'exp-log', 'exp-listing', 'sourcemap-public'],
+  A01: ['api-no-auth', 'api-open-writes', 'cookie-cached', 'exp-key', 'exp-tool', 'internal-address', 'exp-env', 'exp-git', 'exp-backup', 'exp-config', 'exp-log', 'exp-listing', 'page-listing', 'sourcemap-public'],
   A03: ['known-vuln'],
-  A04: ['tls-none', 'tls-expired', 'tls-expiring', 'tls-untrusted', 'tls-weak-key', 'tls-legacy', 'http-no-redirect', 'hsts-missing', 'hsts-short', 'mixed-content', 'form-insecure', 'mta-sts-missing'],
-  A07: ['secret-exposed', 'key-unrestricted', 'spf-missing', 'spf-weak', 'spf-lookups', 'dmarc-missing', 'dmarc-none'],
+  A04: ['tls-none', 'tls-expired', 'tls-expiring', 'tls-untrusted', 'tls-weak-key', 'tls-legacy', 'tls-name', 'tls-old-signature', 'tls-no-forward-secrecy', 'tls-no-13', 'hsts-subdomains', 'password-in-url', 'http-no-redirect', 'hsts-missing', 'hsts-short', 'mixed-content', 'form-insecure', 'mta-sts-missing'],
+  A07: ['secret-exposed', 'key-unrestricted', 'spf-missing', 'spf-weak', 'spf-lookups', 'dmarc-missing', 'dmarc-none', 'dmarc-partial', 'dmarc-subdomains', 'spf-multiple', 'spf-ptr'],
   A08: ['sri-missing'],
+  A10: ['page-errors', 'page-server-error', 'api-errors', 'api-server-error'],
 };
 const owaspOf = (rule) => Object.keys(OWASP_RULES).find((id) => OWASP_RULES[id].includes(rule)) ?? 'A02';
 
@@ -337,11 +562,15 @@ const owaspOf = (rule) => Object.keys(OWASP_RULES).find((id) => OWASP_RULES[id].
  * What this scan says about each OWASP category. An outside scan cannot judge
  * every category; those are reported as "manual" instead of being passed.
  */
-export function owaspCoverage(findings, categories) {
+export function owaspCoverage(findings, categories, steps = []) {
   const tested = new Set(categories.map((c) => c.name));
   return Object.entries(OWASP).map(([id, name]) => {
     const count = findings.filter((f) => owaspOf(f.id.split(':')[0]) === id).length;
-    const checked = Object.entries(RULES).some(([rule, r]) => owaspOf(rule) === id && tested.has(CATEGORIES[r.category]));
+    // Encryption counts as checked only if the certificate and protocol were really tested.
+    // Error handling is only visible after reading the pages of the site.
+    const checked = id === 'A04' ? tested.has(CATEGORIES.tls)
+      : id === 'A10' ? steps.some((s) => s.id === 'pages' && s.status === 'done')
+      : Object.entries(RULES).some(([rule, r]) => owaspOf(rule) === id && tested.has(CATEGORIES[r.category]));
     return { id, name, findings: count, status: count ? 'issues' : checked ? 'clear' : 'manual' };
   });
 }
