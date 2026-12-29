@@ -23,6 +23,7 @@
     "jsonwebtoken": "^9.0.3",
     "nodemailer": "^11.1.0",
     "pdfkit": "^0.21.0",
+    "puppeteer": "^26.3.0",
     "tldts": "^7.6.10",
     "zod": "^4.6.7"
   }

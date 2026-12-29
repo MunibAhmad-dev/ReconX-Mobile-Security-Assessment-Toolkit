@@ -123,6 +123,46 @@ class AppContent {
       enabledByDefault: false,
       ownerOnly: true,
     ),
+    ScanModule(
+      'attacks',
+      'Active injection tests',
+      'SQLi, XSS, path traversal, JWT, overflow, IDOR',
+      Icons.bug_report_outlined,
+      enabledByDefault: false,
+      ownerOnly: true,
+    ),
+    ScanModule(
+      'attacks-advanced',
+      'Advanced attack suite',
+      'NoSQL, SSTI, XXE, SSRF, CORS, GraphQL, prototype pollution & more',
+      Icons.security_outlined,
+      enabledByDefault: false,
+      ownerOnly: true,
+    ),
+    ScanModule(
+      'tools',
+      'Industry security tools',
+      'Katana crawler, Nuclei templates, ffuf fuzzer, Nikto, subfinder',
+      Icons.build_outlined,
+      enabledByDefault: false,
+      ownerOnly: true,
+    ),
+    ScanModule(
+      'browser',
+      'Headless browser tests',
+      'DOM XSS, clickjacking, storage secrets, mixed content, postMessage',
+      Icons.web_outlined,
+      enabledByDefault: false,
+      ownerOnly: true,
+    ),
+    ScanModule(
+      'nodejs',
+      'Node.js / Express checks',
+      'Helmet, body-parser, path bypass, eval injection, source maps & more',
+      Icons.developer_mode_outlined,
+      enabledByDefault: false,
+      ownerOnly: true,
+    ),
   ];
 
   static const legalSections = [

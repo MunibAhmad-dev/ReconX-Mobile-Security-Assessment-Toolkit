@@ -8,6 +8,11 @@ import { checkApis } from './apis.js';
 import { inspectPageCode } from './page-code.js';
 import { readPages } from './pages.js';
 import { detectTechnology, softwareFindings } from './technology.js';
+import { runAttacks } from './attacks.js';
+import { runAdvancedAttacks } from './attacks_advanced.js';
+import { runToolsSuite } from './tools_runner.js';
+import { runBrowserChecks } from './browser_checks.js';
+import { runNodejsChecks } from './nodejs_checks.js';
 
 /**
  * Scan modules. Each run(ctx) returns { data, findings } where findings name a
@@ -502,4 +507,9 @@ export const MODULES = [
   { id: 'exposure', title: 'Exposed files', category: 'exposure', run: exposure, active: true },
   { id: 'apis', title: 'API endpoints', category: 'exposure', run: checkApis, active: true },
   { id: 'rate', title: 'Rate limiting', category: null, run: rate, active: true },
+  { id: 'attacks', title: 'Active injection tests', category: 'injection', run: runAttacks, active: true, inProgram: true },
+  { id: 'attacks-advanced', title: 'Advanced attack suite', category: 'injection', run: runAdvancedAttacks, active: true, inProgram: true },
+  { id: 'tools', title: 'Industry security tools', category: 'tools', run: runToolsSuite, active: true, inProgram: true },
+  { id: 'browser', title: 'Headless browser tests', category: 'browser', run: runBrowserChecks, active: true, inProgram: true },
+  { id: 'nodejs', title: 'Node.js / Express checks', category: 'nodejs', run: runNodejsChecks, active: true, inProgram: true },
 ];

@@ -14,6 +14,11 @@ const BY_MODULE = {
   exposure: [],
   apis: ['api-no-auth', 'api-open-writes', 'api-errors', 'api-server-error'],
   rate: [],
+  attacks: ['sqli-reflected', 'xss-reflected', 'path-traversal', 'open-redirect', 'jwt-alg-none', 'jwt-weak-alg', 'integer-overflow', 'http-trace', 'http-methods-exposed', 'idor-sequential'],
+  'attacks-advanced': ['nosql-injection', 'ssti', 'xxe', 'command-injection', 'crlf-injection', 'host-header-injection', 'ssrf', 'method-override', 'admin-panel-exposed', 'broken-function-auth', 'mass-assignment', 'username-enumeration', 'default-credentials', 'jwks-exposed', 'jwt-alg-confusion', 'graphql-introspection', 'graphql-batching', 'parameter-pollution', 'business-logic-value', 'insecure-deserialization', 'verbose-errors', 'api-version-bypass', 'prototype-pollution', 'jwt-expiry-ignored', 'directory-listing', 'cors-open', 'cors-wildcard', 'cors-null-origin', 'smuggling-hints'],
+  tools: ['katana-interesting-paths', 'katana-large-attack-surface', 'katana-insecure-form', 'nuclei-finding', 'httpx-server-errors', 'ffuf-paths-found', 'nikto-finding'],
+  browser: ['dom-xss', 'clickjacking-browser', 'browser-console-errors', 'browser-js-errors', 'cookie-flags-browser', 'storage-sensitive-data', 'mixed-content-browser', 'form-autocomplete', 'postmessage-no-origin'],
+  nodejs: ['nodejs-xpoweredby', 'nodejs-server-header', 'nodejs-no-helmet', 'nodejs-template-injection', 'nodejs-qs-pollution', 'nodejs-path-bypass', 'nodejs-process-info', 'nodejs-metrics-exposed', 'nodejs-devserver-exposed', 'sourcemap-production', 'nodejs-body-limit', 'cors-open', 'nodejs-jwt-version', 'nodejs-jwt-error-leak', 'nodejs-packagejson-exposed', 'nodejs-npm-token', 'nodejs-modules-exposed', 'nodejs-eval-injection', 'ratelimit-bypass'],
 };
 // One rule that stands for several separate checks is listed check by check.
 const DETAILS = {
